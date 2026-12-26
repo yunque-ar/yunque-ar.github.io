@@ -156,7 +156,7 @@ const afterClosing = (alarms) => alarms.filter((one) => !wasTold(one, [{ ...alar
 test('two storms far apart on one stretch call each by itself, and both say where the stretch ends', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
-  const car = await followedAt50(weather(stormAt(70, 0), stormAt(140, 0)))
+  const car = await followedAt50(weather(stormAt(70, 0), stormAt(120, 0)))
   const [near, far, ...more] = car.alarms()
   assert.deepEqual([more, afterClosing(car.alarms()).map(({ road }) => road)], [[], [far.road]])
   assert.ok(far.road[0] > near.road[0] && far.road[1] === near.road[1])
@@ -315,6 +315,24 @@ test('a followed car reads that the page warns only while it is on the screen, a
   mock.timers.tick(6 * MIN)
   panel.draw()
   assert.match(inView(answer), /Sin GPS desde las 17:17: horarios estimados\. Yunque solo avisa/)
+})
+
+test('a few flashes on the way tell their hours and their place, without red and without an alarm', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const few = (km) => [...place(km), 1, 0, 0]
+  const { answer, panel } = await asked({ ...weather(), lightning: [few(30)] })
+  assert.match(inView(answer), /<h2>Podrían llegar rayos al camino<\/h2>.*De 17:\d\d a 17:\d\d, a \d+ km de Origen\. Por ahora son pocos\./)
+  assert.ok(wordsIn(answer) <= 22)
+  assert.equal(panel.level(), '')
+  assert.equal(answer.find('Seguir con GPS').className, '')
+  answer.find('Más datos').on.click()
+  assert.match(inView(answer), /<b>17:\d\d a 17:\d\d<\/b><span>Podrían llegar rayos<\/span><small>A \d+ km de Origen\.</)
+  assert.deepEqual((await followedAt50({ ...weather(), lightning: [few(70)] })).alarms(), [])
+  // With a storm too, the headline is of the storm, and the list tells both.
+  const both = await asked({ ...weather(), lightning: [[...place(5), 90, 0, 0], few(62)] })
+  assert.match(inView(both.answer), /<h2>Riesgo de tormenta con rayos</)
+  assert.match(both.told(), /Tormenta con rayos<.*Podrían llegar rayos</)
 })
 
 test('a storm that goes on past what can be seen is told without an end', async (t) => {

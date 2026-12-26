@@ -319,6 +319,7 @@ main { position: relative; flex: 1; min-height: 0; }
 :is(.unseen li, .events .limit, .events .limit ~ li):not(:last-child)::before { left: calc(0.75rem - 1.5px); width: 3px; background: repeating-linear-gradient(180deg, var(--muted) 0 5px, transparent 5px 10px); }
 .events li > :is(i, svg) { position: relative; flex: none; width: 1.5rem; height: 1.5rem; }
 .events svg { padding: 1px; border-radius: 4px; background: var(--panel); color: var(--risk, #ff3b30); }
+.events .may svg { color: var(--muted); }
 .events i::before { content: ''; position: absolute; inset: 6px; border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); }
 .events .limit i::before { inset: 11px 4px; border-width: 2px 0 0; border-radius: 0; background: none; }
 .events li > span { flex: 1; display: flex; flex-wrap: wrap; gap: 0 0.5rem; }

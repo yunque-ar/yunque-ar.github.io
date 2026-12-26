@@ -198,7 +198,7 @@ cloud does (between −35 and −25 °C).
 Each image has its own lines, so they move when the last 2 hours are played. Without lightning data there are no lines.
 
 Each core of the latest image has a motion (see "Where a storm is going"), which the map does not draw: only the town search
-and the trip use it. Until 2026-12-25 it was halfway between that of the core, followed from one image to the next, and that
+uses it. Until 2026-12-25 it was halfway between that of the core, followed from one image to the next, and that
 of its cell. Some 4 of every 10 cores could not be found again 30 minutes later, because their lines join and part.
 
 - How strong a storm will be is not told: the best sign, the top near the core getting colder, was followed by more
@@ -267,10 +267,13 @@ The person may choose the speed on the road, 80, 90 or 110 km/h (`atSpeed`). The
 it, and the rest, mostly streets, keep the time of OSRM. None is chosen beforehand: OSRM drives the open part of the three roads
 below at some 86 km/h, but the motorway from Córdoba to Rosario at 104, and 90 there would arrive 35 minutes later than OSRM.
 
-The car is placed on the road every two minutes. A core is met if, with its motion, it would be within 15 km of
-the car at that time, plus 0.2 km per minute since the image. It looks until 60 minutes after the image, which leaves some
-40 for the person. A stretch that reaches that limit is told without an end (`open`): the storm may well go on. The alerts of
-the SMN count only where they are in force when the car goes through, and are told with their own hours, not those of the car.
+The car is placed on the road every two minutes, and the lightning of the latest image goes on along its course, with the
+rule of "Does it come to my town?": what would be within 20 km of the car is counted, each flash once for every 10 minutes
+that it would be there. With 6 or more in a stretch there is a storm to meet. With fewer, lightning may come: it is told
+without red and without an alarm. One flash within 15 km of where the car is now is enough. It looks until 60 minutes
+after the image, which leaves some 40 for the person. A stretch that reaches that limit is told without an end (`open`):
+the storm may well go on. The alerts of the SMN count only where they are in force when the car goes through, and are told
+with their own hours, not those of the car.
 
 The answer is also drawn as a line of time (`lineOfTime`), with the signs of the line on the map: solid as far as the page can
 see, dashed from there on, red where a storm is met, and a bar under it for each alert. On a phone it goes at the foot, so that
@@ -283,19 +286,29 @@ credit of the road, with its link to report an error, stays in view because the 
 history of the browser, so the way back of the phone goes from the trip to its form, and only from there out of Yunque. With the
 GPS on, "Finalizar" and the way back ask "¿Finalizar?" for 5 seconds and act the second time, as the page would no longer warn.
 
-Measured on 25,680 invented trips (214 images of the same five nights, 60 to 600 km
+Measured with the code of the page on 39,240 invented trips (the same 327 images of eight nights of 2026, 60 to 600 km
 in a straight line, 75 km/h, leaving 17 minutes after the image). "Lightning" is one flash or more within 15 km of the car:
 
 | Answer | Times | With lightning |
 |---|---|---|
-| A storm where the car already is | 1,070 | 98% |
-| A storm further on | 1,032 | 79% |
-| None | 23,578 | 7% |
+| A storm where the car already is | 2,959 | 93% |
+| A storm further on | 1,224 | 78% |
+| It may come | 1,167 | 51% |
+| None | 33,890 | 3% |
 
-- Only 42% of the 1,714 trips that met lightning after leaving had been told so, and 39% with the motion of before. The page
-  never says that the way is free, and tells until when it looks.
-- Letting the storm or the car be 10 or 20 minutes early or late announced a few more (39 and 42%), and was wrong more
-  often (67 and 61% instead of 71, with the point still on the highest top). So the hours are the ones of the arrow.
+Until 2026-12-26 the trip moved only the active cores, 15 km and some more around them:
+
+| Nights | Trips that met lightning after leaving | Told before | Told now | Storms further on that came true, before | Now |
+|---|---|---|---|---|---|
+| 1, 8, 13, 18 and 22 December | 1,714 | 42% | 51% | 79% | 78% |
+| 7 October, 13 November and 23 December, kept apart | 915 | 34% | 48% | 86% | 78% |
+
+- Another 1 of 6 of those trips read that lightning may come, and 1 of 3 had no sign. The page never says that the way is
+  free, and tells until when it looks.
+- Of the trips that met it 10 minutes or more after leaving, 44 and 42% had been told, and 40 and 31% before.
+- The numbers of the rule are those of the towns, not picked for the trips. In the nights apart the storms further on came
+  true less often than before.
+- The hours hold: with 77% of the storms further on there was lightning within 10 minutes of the stretch that was told.
 - The trips were straight lines, not roads, and all of them on nights with storms.
 
 ### Following it
@@ -331,17 +344,23 @@ of 500 m for 3 minutes (wider if its place is imprecise), or that sends no more 
 would tell the place where it is (`waitAlarmOf`), and it heads the panel unless what the road says is more urgent.
 Neither the circle nor the minutes are measured, and the trips below have no stops.
 
-Measured with 6,120 invented trips followed for their whole length over the same nights, 21,979 hours of driving, with
-images that arrive 17 minutes late, and the motion of before 2026-12-25:
+Measured with 5,600 invented trips followed for their whole length over the same eight nights, 17,733 hours of driving, with
+images that arrive 17 minutes late. A meeting begins with lightning within 15 km of the car after half an hour without it.
+"Before" is the rule of the cores, until 2026-12-26:
 
-| | |
-|---|---|
-| Meetings that began on the way | 2,110 |
-| With an alarm still up when they began | 38% |
-| With 10 minutes or more of it | 30% |
-| With 20 minutes or more | 20% |
-| Alarms, one in 9 hours of driving | 2,347 |
-| Alarms with lightning near the car within the hour | 80% |
+| | Before | Now |
+|---|---|---|
+| Meetings that began on the way | 1,346 | 1,346 |
+| With an alarm still up when they began | 47% | 63% |
+| With 10 minutes or more of it | 40% | 50% |
+| With 20 minutes or more | 31% | 38% |
+| Alarms | 3,318 | 5,242 |
+| Hours of driving for each alarm | 5.3 | 3.4 |
+| Alarms with lightning near the car within the hour | 91% | 86% |
+
+- In the three nights apart 60% of the meetings began with an alarm up, and 44% before.
+- The price is more alarms, and one time in three the alarm is back less than half an hour after it went (one in five
+  before): the lightning of an image comes and goes.
 
 ## Alerts and the alarm
 
@@ -446,8 +465,8 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
   low cloud up to 10 km.
 - A storm whose cold core is cut by the edge of the area (longitude −76 to −47, latitude −56 to −20) gets no point and no
   arrow. Until 2026-12-23 it was enough that its cloud touched the edge, which in the north-east is common: on the five
-  nights above, the active cores with an arrow went from 41 to 58%. The tables of "Where the point is" and
-  "Following it" were measured before that.
+  nights above, the active cores with an arrow went from 41 to 58%. The table of "Where the point is"
+  was measured before that.
 - GitHub starts schedules hours late or not at all. Each run starts the next one instead, after the wait timer of the
   environments `next-update-1` to `next-update-10` (that many minutes, free on public repositories), picked to start
   when the next image is ready, so no machine waits. All ten must exist: GitHub creates a missing one with no timer.

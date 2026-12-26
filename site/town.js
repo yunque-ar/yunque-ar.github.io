@@ -1,6 +1,6 @@
 /** "Does it come to my town?": the search of a town and what its nearest storms are about to do. No DOM here. */
 
-import { ageOf, cellAt, clock, COUNTRIES, destination, direction, distance, isInside, isMoving } from './geo.js'
+import { ageOf, cellAt, clock, COUNTRIES, direction, distance, isInside, isMoving } from './geo.js'
 
 const RAD = Math.PI / 180
 const DEGREE_KM = 111.2
@@ -11,10 +11,9 @@ const ALIASES = {
 }
 
 // Measured with eight nights of 2026, see "Does it come to my town?" in the README.
-const HERE_KM = 15
-const SPREAD_KM = 0.2 // more margin per minute ahead
-const PASS_KM = 20 // lightning that goes by closer than this may fall in the town
-const ENOUGH = 6 // flashes that would go by, each one once per step: with fewer than these, it came less than half of the times
+export const HERE_KM = 15
+export const PASS_KM = 20 // lightning that goes by closer than this may fall in the town
+export const ENOUGH = 6 // flashes that would go by, each one once per step: with fewer than these, it came less than half of the times
 const STEPS = [10, 20, 30, 40, 50, 60]
 const EARLY = 20 // minutes that a storm may come before its time, and after it
 const LATE = 30
@@ -58,23 +57,24 @@ export const middle = (line) => [0, 1].map((i) => line.reduce((sum, point) => su
 const farFrom = (line, lat, lon) => Math.min(...line.map(([x, y]) => distance(lat, lon, y, x)))
 
 /** The active cores of the latest image: their line, how each one moves and the cell under it, if any. */
-export const coresNow = ({ cells, cores, frames }) => frames.at(-1).cores.map((line, i) => {
+const coresNow = ({ cells, cores, frames }) => frames.at(-1).cores.map((line, i) => {
   const [lon, lat] = middle(line)
   const cell = cellAt(cells, lat, lon)
   return { line, motion: cores?.[i] ?? cell ?? { speed_kmh: null }, cell } // data of before METHOD 4 has no `cores`
 })
 
-/** If a core will be over a place, or close to it, these minutes after the image. The place moves back instead of the whole core. */
-export function reaches({ line, motion }, { lat, lon }, min) {
-  const [x, y] = isMoving(motion) ? destination(lat, lon, motion.bearing_deg + 180, (motion.speed_kmh * min) / 60) : [lon, lat]
-  return isInside(line, y, x) || farFrom(line, y, x) <= HERE_KM + SPREAD_KM * min
-}
-
 /** The places with lightning that will be this close to a place, these minutes after the image. */
-const lightningBy = (lightning, { lat, lon }, min, within) => lightning.filter(([x, y, , east, north]) => {
+export const lightningBy = (lightning, { lat, lon }, min, within) => lightning.filter(([x, y, , east, north]) => {
   const hours = min / 60
   return distance(lat, lon, y + (north * hours) / DEGREE_KM, x + (east * hours) / DEGREE_KM / Math.cos(y * RAD)) <= within
 })
+
+/** The storm of some places with lightning: where they are in the image, and the cell under them, if any. */
+export function stormOf(cells, places) {
+  const line = places.map(([x, y]) => [x, y])
+  const [x, y] = middle(line)
+  return { line, cell: cellAt(cells, y, x) }
+}
 
 /** What the lightning of the latest image is about to do to a place. */
 export function outlookOf(data, { lat, lon }, now) {
@@ -91,17 +91,12 @@ export function outlookOf(data, { lat, lon }, now) {
   }).sort((a, b) => a.km - b.km)
   if (storms[0]?.km <= HERE_KM) return { ...storms[0], kind: 'here' }
   const by = (min, within) => lightningBy(lightning, { lat, lon }, min, within)
-  const whose = (places) => {
-    const line = places.map(([x, y]) => [x, y])
-    const [x, y] = middle(line)
-    return { line, cell: cellAt(cells, y, x) }
-  }
   const here = by(0, HERE_KM)
-  if (here.length) return { ...whose(here), kind: 'here' }
+  if (here.length) return { ...stormOf(cells, here), kind: 'here' }
   // A storm goes on with its lightning: each flash falls again every ten minutes, further along its way.
   const passing = STEPS.map((min) => by(min, PASS_KM))
   const flashes = passing.flat().reduce((sum, [, , count]) => sum + count, 0)
-  if (flashes) return { ...whose([...new Set(passing.flat())]), kind: flashes < ENOUGH ? 'may' : 'coming', flashes, minutes: STEPS.find((_, i) => passing[i].length) }
+  if (flashes) return { ...stormOf(cells, [...new Set(passing.flat())]), kind: flashes < ENOUGH ? 'may' : 'coming', flashes, minutes: STEPS.find((_, i) => passing[i].length) }
   const cover = cellAt(cells, lat, lon)
   if (cover?.flashes) return { kind: 'under', cell: cover }
   return storms[0]?.km <= NEAR_KM ? { ...storms[0], kind: 'near' } : { kind: 'clear' }

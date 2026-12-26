@@ -14,7 +14,9 @@ const road = Array.from({ length: 41 }, (_, i) => place(i * 10)).map(({ lat, lon
 const route = { geometry: { coordinates: road }, duration: 4 * 3600, distance: 400000, legs: [{ annotation: { duration: Array(40).fill(360) } }] }
 const ring = ({ lat, lon }, km = 4) => [0, 60, 120, 180, 240, 300, 360].map((b) => destination(lat, lon, b, km))
 const cell = (where, more = {}) => ({ id: 'c1', ...where, area: [[where.lat, where.lon]], speed_kmh: null, bearing_deg: null, level: 'strong', flashes: 90, track: [[IMAGE, where.lat, where.lon, -65, where.lat, where.lon, 90]], ...more })
-const sky = (cells, cores = cells.map((c) => ring(c)), motions = cells) => ({ image_utc: IMAGE, cells, cores: motions, frames: [{ utc: IMAGE, cores }] })
+/** Lightning at a place, with its course: longitude, latitude, flashes, and km/h to the east and north. */
+const flashesAt = ({ lat, lon }, count, { speed_kmh: speed, bearing_deg: bearing } = {}) => [lon, lat, count, speed ? speed * Math.sin((bearing * Math.PI) / 180) : 0, speed ? speed * Math.cos((bearing * Math.PI) / 180) : 0]
+const sky = (cells, cores = cells.map((c) => ring(c)), motions = cells) => ({ image_utc: IMAGE, cells, cores: motions, lightning: cells.map((c, i) => flashesAt(c, c.flashes, motions[i])), frames: [{ utc: IMAGE, cores }] })
 const points = pointsOf(route, NOW)
 
 test('the car is where the road and the time say', () => {
@@ -50,6 +52,29 @@ test('a storm that will have left the road is not met, and one that is on its wa
   assert.equal(stormsOnWay(sky([away], [ring(away)], [{ speed_kmh: 60, bearing_deg: 180 }]), points, NOW).kind, 'meet')
 })
 
+test('lightning too scattered for a core is met too, and little of it only may be', () => {
+  const loose = (...lightning) => stormsOnWay({ ...sky([]), lightning }, points, NOW)
+  // The car is closer than 20 km to it for some 24 minutes, and each flash counts once every ten.
+  assert.deepEqual([loose(flashesAt(place(50), 3)).kind, loose(flashesAt(place(50), 2)).kind], ['meet', 'may'])
+  const { stretches, maybe: [{ from, to }] } = loose(flashesAt(place(50), 1))
+  assert.deepEqual(stretches, [])
+  assert.ok(from.km > 28 && from.km < 34 && to.km > 66 && to.km < 71)
+  assert.equal(loose(flashesAt(place(50), 90, { speed_kmh: 100, bearing_deg: 0 })).kind, 'clear') // gone by then
+})
+
+test('one flash is enough close to where the car is now, as in "Mi ciudad"', () => {
+  const near = (km, from = points) => stormsOnWay({ ...sky([]), lightning: [flashesAt(place(km), 1)] }, from, NOW)
+  assert.deepEqual([near(12).kind, near(18).kind], ['meet', 'may'])
+  assert.equal(near(12).stretches[0].from.at, NOW)
+  assert.equal(near(12, pointsOf(route, NOW + 20 * MIN)).kind, 'may') // the car is not there yet
+})
+
+test('a storm does not lend its lightning to a stretch farther on', () => {
+  const { kind, stretches, maybe } = stormsOnWay({ ...sky([]), lightning: [flashesAt(place(5), 90), flashesAt(place(66), 1)] }, points, NOW)
+  assert.deepEqual([kind, stretches.length, maybe.length], ['meet', 1, 1])
+  assert.ok(stretches[0].to.km < 30 && maybe[0].from.km > 40)
+})
+
 test('it looks only until an hour after the image, and never behind the car', () => {
   assert.equal(stormsOnWay(sky([cell(place(200))]), points, NOW).kind, 'clear')
   assert.equal(stormsOnWay(sky([]), points, NOW).until, at(60))
@@ -60,6 +85,7 @@ test('it looks only until an hour after the image, and never behind the car', ()
 test('without data of now it says so instead of an answer', () => {
   assert.equal(stormsOnWay(sky([]), pointsOf(route, NOW + 5 * 3600 * 1000), NOW + 5 * 3600 * 1000).kind, 'late')
   assert.equal(stormsOnWay(sky([], null), points, NOW).kind, 'blind')
+  assert.equal(stormsOnWay({ ...sky([]), lightning: undefined }, points, NOW).kind, 'blind') // data of an earlier version
   assert.equal(stormsOnWay(sky([]), pointsOf(route, NOW + 3 * 3600 * 1000), NOW).kind, 'later')
   assert.equal(stormsOnWay(sky([]), pointsOf(route, NOW - 9 * 3600 * 1000), NOW).kind, 'over')
 })
@@ -121,6 +147,7 @@ test('the words never say that the way is free', () => {
   const left = pointsOf(route, NOW - 10 * MIN)
   assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), points, NOW), points, NOW)[1], /^Conviene esperar\.$/)
   assert.match(wordsOfTrip(stormsOnWay(sky([cell(place(50))]), left, NOW), left, NOW)[1], /esperar bajo techo/)
+  assert.deepEqual(wordsOfTrip({ kind: 'may' }, points, NOW), ['Podrían llegar rayos al camino', 'Por ahora son pocos.'])
   for (const kind of ['late', 'blind', 'later', 'over', 'south']) assert.match(wordsOfTrip({ kind, utc: IMAGE, until: at(60) }, points, NOW)[0], /no se sabe|terminó/i)
 })
 
@@ -188,7 +215,8 @@ test('a danger tells its hours and its kilometres, and the trip its length', () 
 test('how often the answer was right goes only with the answers that look ahead', () => {
   assert.match(tripOddsOf(stormsOnWay(sky([cell(place(50))]), points, NOW), NOW), /8 de cada 10/)
   assert.match(tripOddsOf(stormsOnWay(sky([cell(place(5))]), points, NOW), NOW), /9 de cada 10/)
-  assert.match(tripOddsOf(stormsOnWay(sky([]), points, NOW), NOW), /7 de cada 100/)
+  assert.match(tripOddsOf(stormsOnWay(sky([]), points, NOW), NOW), /3 de cada 100/)
+  assert.match(tripOddsOf({ kind: 'may', stretches: [] }, NOW), /5 de cada 10 /)
   assert.equal(tripOddsOf({ kind: 'late', stretches: [] }, NOW), null)
 })
 
@@ -235,6 +263,7 @@ test('the alarm of a trip gets louder as the storm gets closer', () => {
   assert.ok(far.stretch.from.km > 40)
   assert.deepEqual(tripAlarmsOf(stormsOnWay(sky([]), points, NOW), [], NOW, 0), [])
   assert.deepEqual(tripAlarmsOf(stormsOnWay(sky([], null), points, NOW), [], NOW, 0), [])
+  assert.deepEqual(tripAlarmsOf(stormsOnWay({ ...sky([]), lightning: [flashesAt(place(40), 1)] }, points, NOW), [], NOW, 0), []) // it only may
 })
 
 const wide = (a, b) => { const [w, e] = [place(a).lon, place(b).lon]; return [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]] }

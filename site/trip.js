@@ -2,11 +2,12 @@
 
 import { ageOf, clock, distance, isInside } from './geo.js'
 import { alarmOf, alertsAt, hazardsOf, isOneStorm, SURE, toCome } from './risk.js'
-import { coresNow, middle, oddsOf, outlookOf, reaches, SOUTH } from './town.js'
+import { ENOUGH, HERE_KM, lightningBy, middle, oddsOf, outlookOf, PASS_KM, SOUTH, stormOf } from './town.js'
 
 const MIN = 60 * 1000
 const DAY = 24 * 60 * MIN
 const EVERY = 2 * MIN // between two places of the car: some 3 km
+const STEP = 10 * MIN // each flash counts once in this time, as in "Mi ciudad"
 const HORIZON = 60 // minutes after the image: later, half of the storms cannot be followed
 const LEAVING = 5 * MIN // the person may still be at home
 const JOIN = 10 * MIN // two dangers this close are one
@@ -106,45 +107,54 @@ export const roadBetween = ({ geometry: { coordinates: line } }, from, to) => [[
 const whoOf = (cell, [lon, lat]) => ({ id: cell?.id, lat, lon })
 
 /**
- * Runs of consecutive points, as { from, to, storms }, joined when they are close in time. `storms` are the first point
- * of the run with each storm that calls by itself.
+ * Runs of consecutive points, as { from, to, flashes, storms }, joined when they are close in time. `flashes` are those
+ * of all its points, and `storms` the first point of the run with each storm that calls by itself.
  */
 function stretchesOf(points) {
   return points.reduce((found, point) => {
     const last = found.at(-1)
-    if (!last || point.at - last.to.at > JOIN) return [...found, { from: point, to: point, storms: [point] }]
+    if (!last || point.at - last.to.at > JOIN) return [...found, { from: point, to: point, flashes: point.flashes, storms: [point] }]
     const known = last.storms.some(({ storm }) => isOneStorm(storm, point.storm))
-    return [...found.slice(0, -1), { ...last, to: point, storms: known ? last.storms : [...last.storms, point] }]
+    return [...found.slice(0, -1), { ...last, to: point, flashes: last.flashes + point.flashes, storms: known ? last.storms : [...last.storms, point] }]
   }, [])
 }
 
-/** The storms with lightning that the car could meet, as far as the latest image lets see. `off` are the km from a car that is followed to the road. */
+/**
+ * The storms with lightning that the car could meet, as far as the latest image lets see, with the rule of "Mi ciudad":
+ * see outlookOf in town.js. `stretches` are where it meets one, and `maybe` where the lightning is too little to say so.
+ * `off` are the km from a car that is followed to the road.
+ */
 export function stormsOnWay(data, points, now, off = 0) {
-  const { image_utc: utc, frames } = data
+  const { image_utc: utc, cells, frames, lightning } = data
   const image = Date.parse(utc)
   const until = image + HORIZON * MIN
   const ahead = points.filter(({ at }) => at >= now - EVERY)
   const seen = ahead.filter(({ at }) => at <= until)
-  const say = (kind, stretches = []) => ({ kind, stretches, until, utc, off, arrives: points.at(-1).at })
+  const say = (kind, stretches = [], maybe = []) => ({ kind, stretches, maybe, until, utc, off, arrives: points.at(-1).at })
   if (off > LOST_KM) return say('lost')
   if (!ahead.length) return say('over')
   if (ageOf(utc, now).expired) return say('late')
-  if (!frames.at(-1).cores) return say('blind')
+  if (!frames.at(-1).cores || !lightning) return say('blind')
   if (!seen.length) return say('later')
   if (seen.every(({ lat }) => lat < SOUTH)) return say('south')
-  const storms = coresNow(data).map((core) => ({ ...core, who: whoOf(core.cell, middle(core.line)) }))
-  const met = seen.flatMap((point) => {
-    const storm = storms.find((one) => reaches(one, point, Math.max(0, (point.at - image) / MIN)))
-    return storm ? [{ ...point, cell: storm.cell, storm: storm.who }] : []
+  const by = (point, within) => lightningBy(lightning, point, Math.max(0, (point.at - image) / MIN), within)
+  const passed = seen.flatMap((point) => {
+    const places = by(point, PASS_KM)
+    if (!places.length) return []
+    const { line, cell } = stormOf(cells, places)
+    return [{ ...point, cell, storm: whoOf(cell, middle(line)), flashes: places.reduce((sum, [, , count]) => sum + count, 0) }]
   })
-  if (!met.length) return say('clear')
+  const [start, last] = [seen[0], seen.at(-1)]
+  const isHere = start.at <= now + 2 * EVERY && by(start, HERE_KM).length > 0
+  const isMet = ({ from, flashes }) => (flashes * EVERY) / STEP >= ENOUGH || (isHere && from.at === start.at)
   // Still close to it in the last place that can be seen, and the trip goes on: nobody knows until when.
-  const last = seen.at(-1)
-  return say('meet', stretchesOf(met).map((stretch) => ({ ...stretch, cell: stretch.from.cell, open: stretch.to.at === last.at && last !== points.at(-1) })))
+  const found = stretchesOf(passed).map((stretch) => ({ ...stretch, cell: stretch.from.cell, open: stretch.to.at === last.at && last !== points.at(-1) }))
+  const [met, maybe] = [found.filter(isMet), found.filter((stretch) => !isMet(stretch))]
+  return say(met.length ? 'meet' : maybe.length ? 'may' : 'clear', met, maybe)
 }
 
 /** If the storms of the way can be told, until the hour that the answer gives. */
-export const canSee = ({ kind }) => kind === 'clear' || kind === 'meet'
+export const canSee = ({ kind }) => ['clear', 'may', 'meet'].includes(kind)
 
 /** The trip as a line of time, from 0 when it leaves to 1 when it arrives: where the car is by now, until where it can be seen, and the dangers over it. */
 export function lineOfTime(storms, onWay, points, now) {
@@ -191,6 +201,7 @@ export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
     south: () => ['No se sabe: muy al sur', 'Ahí el satélite casi no ve rayos.'],
     later: () => ['Todavía no se sabe si habrá tormentas', 'Conviene mirar poco antes de salir.'],
     meet: () => ['Riesgo de tormenta con rayos', departs >= now - LEAVING ? 'Conviene esperar.' : 'Conviene esperar bajo techo.'],
+    may: () => ['Podrían llegar rayos al camino', 'Por ahora son pocos.'],
     clear: () => [`No se ven tormentas con rayos hasta las ${hourOf(Math.min(until, arrives))}`, 'Puede nacer una: conviene volver a mirar.'],
   }[kind]()
 }
@@ -258,8 +269,8 @@ export function lengthOf({ duration, distance: metres, kmh }) {
   return `${Math.round(metres / 1000).toLocaleString('es-AR')} km${kmh ? ` a ${kmh} km/h en ruta` : ''}, ${h ? 'unas' : 'unos'} ${[h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ')} sin paradas`
 }
 
-// Measured with 25,080 invented trips over five nights, see "The trip" in the README.
+// Measured with invented trips over eight nights, see "The trip" in the README.
 export function tripOddsOf({ kind, stretches: [first] }, now) {
-  const times = kind === 'clear' ? '7 de cada 100' : kind !== 'meet' ? null : first.from.at <= now + 2 * EVERY ? '9 de cada 10' : '8 de cada 10'
+  const times = { clear: '3 de cada 100', may: '5 de cada 10' }[kind] ?? (kind !== 'meet' ? null : first.from.at <= now + 2 * EVERY ? '9 de cada 10' : '8 de cada 10')
   return times ? `En las pruebas, ${times} veces hubo rayos cerca.` : null
 }

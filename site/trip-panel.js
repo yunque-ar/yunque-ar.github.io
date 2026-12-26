@@ -315,9 +315,10 @@ export function tripPanel(page) {
     }
     const left = car && { duration: (points.at(-1).at - car.at) / 1000, distance: (points.at(-1).km - kmOf()) * 1000 }
     const between = [
-      ...storms.stretches.map((stretch) => {
-        const item = event('storm', hoursOf(stretch), 'Tormenta con rayos', whereOf(stretch), 'warning')
-        item.append(buttonOf('Ver', () => page.go(roadBetween(route, stretch.from, stretch.to)), { ariaLabel: `Ver en el mapa la tormenta de las ${hourOf(stretch.from.at)}` }))
+      ...[...storms.stretches, ...storms.maybe].map((stretch) => {
+        const isStorm = storms.stretches.includes(stretch)
+        const item = isStorm ? event('storm', hoursOf(stretch), 'Tormenta con rayos', whereOf(stretch), 'warning') : event('may', hoursOf(stretch), 'Podrían llegar rayos', whereOf(stretch), 'bolt')
+        item.append(buttonOf('Ver', () => page.go(roadBetween(route, stretch.from, stretch.to)), { ariaLabel: `Ver en el mapa ${isStorm ? 'la tormenta' : 'los rayos'} de las ${hourOf(stretch.from.at)}` }))
         return { at: stretch.from.at, item }
       }),
       canSee(storms) && points.at(-1).at > storms.until && { at: storms.until, item: event('limit', hourOf(storms.until), 'Desde acá no se sabe') },
@@ -367,7 +368,7 @@ export function tripPanel(page) {
         : wordsOfTrip(storms, points, now)
     const top = Object.assign(element('div'), { className: 'head' })
     top.append(element('h2', title), change)
-    const [first, ...others] = head ? [] : storms.stretches
+    const [first, ...others] = head ? [] : storms.kind === 'may' ? storms.maybe.slice(0, 1) : storms.stretches
     const when = first && `${[stretchOf(first, now, kmOf())[0], placeOf(page.towns(), first.from.lat, first.from.lon)].filter(Boolean).join(', ')}${others.length ? ', y otra más adelante' : ''}.`
 
     const odds = head ? head.odds : tripOddsOf(storms, now)
