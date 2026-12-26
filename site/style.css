@@ -470,13 +470,13 @@ main:has(#card:not([hidden]) #card-play:not([hidden])) + footer #play { --face: 
   --rail: linear-gradient(90deg, var(--ground) 2px, transparent 0) calc(var(--knob) / 2 - 1px) 0 / calc((100% - var(--knob)) / var(--steps)) 100%,
     linear-gradient(90deg, var(--move) var(--done), color-mix(in srgb, var(--muted) 65%, var(--ground)) 0);
 }
-#slider::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--rail); }
-#slider::-moz-range-track { height: 6px; border-radius: 3px; background: var(--rail); }
-#slider::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); margin-top: calc(3px - var(--knob) / 2); border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
-#slider::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: var(--knob); border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
-#slider:focus-visible { outline: none; }
-#slider:focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ink); }
-#slider:focus-visible::-moz-range-thumb { outline: 2px solid var(--ink); }
+:is(#slider, #strength)::-webkit-slider-runnable-track { height: 6px; border-radius: 3px; background: var(--rail); }
+:is(#slider, #strength)::-moz-range-track { height: 6px; border-radius: 3px; background: var(--rail); }
+:is(#slider, #strength)::-webkit-slider-thumb { appearance: none; width: var(--knob); height: var(--knob); margin-top: calc(3px - var(--knob) / 2); border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
+:is(#slider, #strength)::-moz-range-thumb { box-sizing: border-box; width: var(--knob); height: var(--knob); border: 3px solid var(--ground); border-radius: 50%; background: var(--move); }
+:is(#slider, #strength):focus-visible { outline: none; }
+:is(#slider, #strength):focus-visible::-webkit-slider-thumb { outline: 2px solid var(--ink); }
+:is(#slider, #strength):focus-visible::-moz-range-thumb { outline: 2px solid var(--ink); }
 
 nav { display: flex; gap: 0.5rem; }
 /* Opens over the map, so the map keeps its size. */
@@ -522,11 +522,21 @@ nav { display: flex; gap: 0.5rem; }
 .maplibregl-ctrl-group:not(:empty) { box-shadow: none; }
 .maplibregl-ctrl-group button { --face: var(--panel); width: var(--button); height: var(--button); border: 0; border-radius: 0; background: var(--face); }
 @media (pointer: coarse) { .maplibregl-ctrl-group button { width: 40px; height: 40px; } } /* one over the other: no room to be touched beyond their edge */
-.maplibregl-ctrl-group button[aria-pressed='true'], .maplibregl-ctrl-group button[aria-pressed='true']:hover { background: var(--move); color: var(--on-move); }
+.maplibregl-ctrl-group button:is([aria-pressed='true'], [aria-expanded='true']), .maplibregl-ctrl-group button:is([aria-pressed='true'], [aria-expanded='true']):hover { background: var(--move); color: var(--on-move); }
 .maplibregl-ctrl-group button:focus-visible { outline: 2px solid var(--move); outline-offset: -3px; box-shadow: none; }
 .maplibregl-map .maplibregl-canvas:focus-visible { outline: 2px solid var(--move); outline-offset: -2px; }
 .maplibregl-ctrl-group svg { display: block; width: 1.1rem; height: 1.1rem; margin: auto; }
 .maplibregl-ctrl-group button + button { border-top: 1px solid var(--line); }
+/* How strong the clouds are drawn, to the left of its button. While they are faded, the button is in colour. */
+.maplibregl-ctrl-group:has(#fade) { overflow: visible; }
+.cloudy .maplibregl-ctrl-group:has(#fade) { display: none; }
+/* On a short map, beside that of the clouds: a fourth one down would reach the sources. */
+@media (max-height: 480px) { .maplibregl-ctrl-top-right .maplibregl-ctrl-group:has(#fade) { clear: none; } }
+#see-half { border-radius: inherit; }
+#see-half.faded[aria-expanded='false'] { color: var(--move); }
+#fade { position: absolute; top: -1px; right: calc(100% + 10px); display: flex; align-items: center; gap: 0.6rem; width: min(15.5rem, calc(100vw - 72px)); height: calc(100% + 2px); padding: 0 0.75rem; border-radius: var(--control); font-size: var(--small); font-variant-numeric: tabular-nums; }
+#fade span { min-width: 2.9rem; text-align: right; }
+#strength { --knob: 18px; --rail: linear-gradient(90deg, var(--move) var(--done), color-mix(in srgb, var(--muted) 65%, var(--ground)) 0); flex: 1; min-width: 0; height: 44px; margin: 0; appearance: none; background: none; cursor: pointer; }
 .maplibregl-ctrl button .maplibregl-ctrl-icon, .maplibregl-ctrl-attrib-button { filter: invert(var(--invert)); }
 .maplibregl-ctrl.maplibregl-ctrl-attrib { max-width: calc(100vw - 84px); background-color: var(--panel); color: var(--muted); font-size: 0.75rem; }
 .maplibregl-ctrl-attrib a { color: inherit; }
@@ -700,7 +710,7 @@ nav { display: flex; gap: 0.5rem; }
     --ground: Canvas; --panel: Canvas; --raised: Canvas; --ink: CanvasText; --muted: CanvasText; --invert: 0;
     --move: Highlight; --on-move: HighlightText; --flash: CanvasText; --on-flash: Canvas;
   }
-  #alarm, .bar *, .pin.car, .zones *, .events ::before, .primary, .ramp, .cover, .tile, #slider, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, :is(h2, h3)[data-level]::before, [data-level] > h2::before { forced-color-adjust: none; }
+  #alarm, .bar *, .pin.car, .zones *, .events ::before, .primary, .ramp, .cover, .tile, #slider, #strength, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, :is(h2, h3)[data-level]::before, [data-level] > h2::before { forced-color-adjust: none; }
   .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: none; } /* the library brings its own for this */
 }
 @media (forced-colors: active) and (prefers-color-scheme: dark) { :root, [data-theme] { --invert: 1; } }

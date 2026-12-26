@@ -62,8 +62,9 @@ const besidePoint = {
 const STORMS = new Set(['cores', 'zones', 'airports', 'risks', 'risk-area', 'route', 'arrows', 'cells'])
 
 /** One of the two maps, with the storms or with the clouds. The four have the same layers, so changing one for another only repaints.
-    The pictures of the clouds are white: the light map darkens them, and the borders go over them in black. */
-export function mapStyle(theme, cloudy = false) {
+    The pictures of the clouds are white: the light map darkens them, and the borders go over them in black.
+    `strength` fades the picture of the storms. That of the clouds does not fade: a faint cloud there is an unlikely one. */
+export function mapStyle(theme, cloudy = false, strength = 1) {
   const c = THEMES[theme]
   const visibility = theme === 'relief' ? 'visible' : 'none'
   const base = (id, type, sourceLayer, rest) => ({ id, type, source: 'base', 'source-layer': sourceLayer, ...rest })
@@ -108,7 +109,7 @@ export function mapStyle(theme, cloudy = false) {
         minzoom: 7, filter: isClass('motorway', 'trunk', 'primary'),
         paint: { 'line-color': c.road, 'line-width': ['interpolate', ['linear'], ['zoom'], 7, 0.8, 11, 2.5] },
       }),
-      { id: 'sky', type: 'raster', source: 'sky', paint: { 'raster-fade-duration': 0, 'raster-opacity': cloudy ? c.cloud : c.sky, 'raster-brightness-max': cloudy ? c.cloudLight : 1 } },
+      { id: 'sky', type: 'raster', source: 'sky', paint: { 'raster-fade-duration': 0, 'raster-opacity': cloudy ? c.cloud : c.sky * strength, 'raster-brightness-max': cloudy ? c.cloudLight : 1 } },
       base('state-line', 'line', 'boundary', {
         filter: ['all', ['==', ['get', 'admin_level'], 4], ['!=', ['get', 'maritime'], 1]],
         paint: { 'line-color': cloudy ? c.border : c.state, 'line-width': 1, 'line-dasharray': [3, 2] },

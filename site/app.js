@@ -28,6 +28,7 @@ const COUNTRY = [[-72, -40], [-48, -22]] // what "Ver todo el país" shows: Arge
 const SMALL_PX = 480 // the shorter side of the map of a phone, upright or not: with the whole country in view its arrows are too short
 const THEME_KEY = 'yunque-map'
 const HINT_KEY = 'yunque-hint'
+const FADE_KEY = 'yunque-fade'
 const TOWN_KEY = 'yunque-town'
 const HERE = 'here' // kept instead of the place, which is never written down
 const MOVED_KM = 1
@@ -42,6 +43,7 @@ const $ = (id) => document.getElementById(id)
 let map
 let theme = 'dark'
 let cloudy = false // the map shows every cloud instead of the storms. Never when the page opens
+let strength = 1 // of the picture of the storms
 let ready = false // the map can be drawn on
 let data = null
 let shown = 0
@@ -1050,11 +1052,28 @@ function setTheme(next) {
 
 /** The colours of the map and what it shows. */
 function paintMap() {
-  for (const { id, paint = {}, layout } of mapStyle(theme, cloudy).layers) {
+  for (const { id, paint = {}, layout } of mapStyle(theme, cloudy, strength).layers) {
     for (const [name, value] of Object.entries(paint)) map.setPaintProperty(id, name, value)
     if (layout?.visibility) map.setLayoutProperty(id, 'visibility', layout.visibility)
   }
   paintChosen()
+}
+
+/** Fades the picture of the storms, to see the map under it. */
+function fade(percent) {
+  const range = $('strength')
+  range.value = percent // it keeps the number between its limits
+  const [value, min, max] = [range.value, range.min, range.max].map(Number)
+  strength = value / 100
+  range.ariaValueText = range.nextElementSibling.textContent = `${value} %`
+  range.style.setProperty('--done', `${(100 * (value - min)) / (max - min)}%`)
+  $('see-half').classList.toggle('faded', value < max)
+  if (ready) map.setPaintProperty('sky', 'raster-opacity', mapStyle(theme, cloudy, strength).layers.find(({ id }) => id === 'sky').paint['raster-opacity'])
+}
+
+function openFade(on) {
+  $('fade').hidden = !on
+  $('see-half').ariaExpanded = String(on)
 }
 
 /** Goes from the storms to the clouds of the whole country and back, at the same hour. The way back does not move the map. */
@@ -1062,6 +1081,7 @@ function showClouds(on) {
   if (!ready || on === cloudy) return
   stop()
   openRisk(null)
+  openFade(false)
   hover(null)
   cloudy = on
   selected = airport = lost = null
@@ -1156,6 +1176,13 @@ function start() {
   map.addControl(control('country', 'Ver todo el país', showCountry), 'top-right') // the way back after a storm
   map.addControl(control('cloud', SEE_CLOUDS, () => showClouds(!cloudy)), 'top-right')
   $('see-cloud').ariaPressed = 'false'
+  map.addControl(control('half', 'Opacidad de las nubes', () => {
+    openFade($('fade').hidden)
+    if (!$('fade').hidden) $('strength').focus()
+  }), 'top-right')
+  $('see-half').after($('fade'))
+  openFade(false)
+  fade(recall(FADE_KEY) ?? 100)
   map.on('movestart', ({ originalEvent }) => {
     moved ||= Boolean(originalEvent)
     led &&= !originalEvent
@@ -1300,6 +1327,8 @@ for (const button of document.querySelectorAll('.sheet-close')) {
     panel.querySelector('summary').focus()
   })
 }
+$('strength').addEventListener('input', ({ target }) => fade(target.value))
+$('strength').addEventListener('change', ({ target }) => keep(FADE_KEY, target.value))
 $('slider').addEventListener('input', (event) => {
   stop()
   show(Number(event.target.value))
@@ -1310,6 +1339,10 @@ $('card-close').addEventListener('click', closeCard)
 document.addEventListener('keydown', ({ key }) => {
   if (key !== 'Escape') return
   const open = document.querySelector('footer details[open], #town[open]')
+  if (!open && !$('fade').hidden) {
+    openFade(false)
+    return $('see-half').focus()
+  }
   if (!open && risk) {
     openRisk(null)
     return map.getCanvas().focus()

@@ -398,6 +398,10 @@ Compared with the reports of the airports in 12 images of June and July of 2026,
 - A low cloud is placed as if it were 1.5 km high, and a high one as in the picture of the storms.
 - Without the file of NOAA that image has no clouds, and the page says so instead of showing a clear sky.
 
+The half circle under that button fades the picture of the storms down to 20%, to see the map under it, and the page
+remembers it. The points, arrows and outlines stay as they are, so a storm is never out of sight. The clouds do not fade:
+there, a faint tone means an unlikely cloud.
+
 ## Airports
 
 Reports (METAR) and forecasts (TAF) come from NOAA's [Aviation Weather Center](https://aviationweather.gov/data/api/),

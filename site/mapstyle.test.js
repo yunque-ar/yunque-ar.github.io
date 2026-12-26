@@ -154,3 +154,15 @@ test('the clouds stand out from the land and the water of both maps', () => {
     assert.equal(mapStyle(theme).layers.find((l) => l.id === 'sky').paint['raster-brightness-max'], 1) // the storms keep their colours
   }
 })
+
+test('the picture of the storms can be faded, and the clouds keep the tone that says how likely each one is', () => {
+  const paints = (...how) => Object.fromEntries(mapStyle(...how).layers.map(({ id, paint }) => [id, paint]))
+  for (const [theme, { sky }] of Object.entries(THEMES)) {
+    const { sky: faded, ...others } = paints(theme, false, 0.4)
+    const { sky: whole, ...same } = paints(theme)
+    assert.equal(whole['raster-opacity'], sky)
+    assert.deepEqual(faded, { ...whole, 'raster-opacity': sky * 0.4 })
+    assert.deepEqual(others, same) // the points, the arrows and the lightning stay as they were
+    assert.deepEqual(paints(theme, true, 0.4), paints(theme, true))
+  }
+})
