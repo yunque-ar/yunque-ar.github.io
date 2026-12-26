@@ -57,18 +57,21 @@ uv run python -m scripts.backtest --from 2026-12-22T21:00Z --to 2026-12-23T08:00
 
 | Ahead | Compared | Lost | Median error | 80% of errors under | Same, if cells stood still |
 |---|---|---|---|---|---|
-| 30 min | 1,215 | 1,000 | 17.0 km | 40.9 km | 51.8 km |
-| 60 min | 748 | 1,344 | 32.4 km | 63.6 km | 88.4 km |
+| 30 min | 1,726 | 1,570 | 16.4 km | 40.3 km | 51.8 km |
+| 60 min | 1,006 | 2,105 | 34.8 km | 68.6 km | 89.3 km |
 
-The circles on the page are 41 and 64 km, the 80% column. Read these numbers with care:
+The circles on the page are 41 and 69 km, the 80% column. Read these numbers with care:
 
 - "Lost" are cells that merged, split, faded or changed identity before the time was up. They have no error to measure,
   so the table only speaks for the cells that could be followed.
 - The error is that of the point. With the point on the highest top it was smaller for 8 of 10 cells (31 and 54 km), but
   that was not where the lightning would be, see below.
 - The margins were measured on the same nights that were used to choose the rules of the point.
-- Trend: of the cells whose top was cooling and could be followed, 313 of 385 were larger 30 minutes later. A warming top
-  says less: 146 of 371 still grew, so the page only says that the cell "may be" weakening.
+- Until 2026-12-25 they were 41 and 64 km, with 1,215 and 748 cells: those with a new name, which had no arrow, were not
+  compared. On the cells that both could follow, the error is about the same: 48 km against 49 at 30 minutes, 75 against
+  72 at 60. What got better is where the lightning is, see "Where a storm is going".
+- Trend: of the cells whose top was cooling and could be followed, 322 of 394 were larger 30 minutes later. A warming top
+  says less: 152 of 382 still grew, so the page only says that the cell "may be" weakening.
 
 ## Where the point is
 
@@ -84,13 +87,47 @@ Measured on the 2,315 cells with 10 flashes or more of five nights of December 2
 | The highest top, with the motion of the cloud (before) | 28% | 76% | 57% |
 | The crowd, with the motion of the cloud | 66% | 87% | 61% |
 | The crowd, with its own motion | 66% | 90% | 68% |
-| The crowd, halfway between the two (now) | 66% | 90% | 68% |
+| The crowd, halfway between the two (until 2026-12-25) | 66% | 90% | 68% |
 
 - A cell can have several crowds, at least 30 km apart. The point stays with the same one, the nearest to where it should
   be by now, until another has twice its flashes. Always going to the largest was as good for the lightning (88 and 66%),
   but the point jumped so much that one in five ended 68 km or more from its place for 30 minutes later, instead of 40.
 - The place and the arrow were chosen on the same nights that measure them. In each of the nights the last row beat the
   first: by 8 points or more at 30 minutes, and by 4 to 17 at 60.
+
+## Where a storm is going
+
+The course of a storm with lightning does not come from following it (`yunque/motion.py`). The crowd of flashes of 60 km
+around it is looked for in the images of 10, 20 and 30 minutes before, trying every course up to 126 km/h, and the course
+that matches best is averaged with the wind of GFS at 700 and 500 hPa, some 3 and 6 km high. The lightning counts as much
+as it matches, from 0 to 1, and the wind always 0.5. A cell without lightning still goes with the median of the steps of its
+centre.
+
+Before, the course was that of the cell and its crowd, followed by name. On 2026-12-25 one of the largest storms, near
+Córdoba, had none: each time that two clouds joined, the centre jumped, the storm was a new cell and its arrow began again.
+It was not only that one: 1,041 of the 2,677 cells with a crowd of the five nights had no course, and now all have. A
+smaller cell took the name of its neighbour and pointed north-west at 162 km/h while everything went east.
+
+Places with 3 flashes or more within 15 km, 30 and 60 minutes after the image, over the same five nights:
+
+| Moved with | Cores that had a course (4,218) | Cores that had none (844) |
+|---|---|---|
+| The course of before | 91% and 68% | |
+| Its lightning alone | 91% and 71% | 85% and 61% |
+| The wind at 700 and 500 hPa alone | 92% and 55% | 90% and 56% |
+| Its lightning and the wind (now) | 94% and 73% | 89% and 65% |
+
+- The wind of the top of the storm misleads: with the one at 300 hPa instead, 90 and 65%. The one at 850 hPa, 1.5 km high,
+  is not better: 92 and 64%. The storm motion that GFS gives (Bunkers) was the worst of all, 66 and 22% on three nights: it
+  is that of a storm that turns to one side, which in the south is not the usual one.
+- The course changes from one image to the next as little as before: 5 to 8 degrees (median).
+- Without the model the lightning is enough, and without lightning in the last half hour, the wind.
+
+What tells that a storm will not arrive was looked for in the same nights, on the 3,335 calls of a town with more than 20
+minutes ahead, and little was found. Calls that came true by the temperature of the top near the core: 84% of the tenth with
+the coldest ones and 55% of the tenth with the warmest. Its flashes going up or down, the energy of the air ahead (CAPE), what
+holds it back (CIN) and the hour added nothing to it. A cell that the page says may be weakening arrived as often as the
+others (56% against 59% from 41 to 60 minutes). So the page says how often it is right, and not which storms will die.
 
 ## Levels
 
@@ -123,7 +160,7 @@ the level of one storm in four, so it is only a spare part.
 A storm is not measured when its centre and all its highest tops are at sea: no point, no arrow, no outline and no count.
 The cloud stays in the picture. Lakes, the Río de la Plata up to the line between Punta Rasa and Punta del Este, and some
 25 km from the coast count as land, so that a storm over the coast is not lost. A storm that comes in from
-the sea starts as a new cell, so its arrow takes 20 minutes.
+the sea starts as a new cell, so without lightning its arrow takes 20 minutes.
 
 ## Lightning
 
@@ -160,19 +197,10 @@ cloud does (between −35 and −25 °C).
 
 Each image has its own lines, so they move when the last 2 hours are played. Without lightning data there are no lines.
 
-Each core of the latest image has a motion (`yunque/cores.py`), which the map does not draw: only the town search and the
-trip use it. It is halfway between that of the core, the median of its steps of the last hour once it is in three images,
-and that of its cell. With only one of the two, it is that one. Before, every core moved with the arrow of its cell, so all
-those of a large cloud went the same way, and the 42% without a cell or without an arrow did not move. Towns, as in the
-next section, on the five nights that were used to choose the rule and on five others of October and November of 2026,
-taken by their lightning before looking at the result:
+Each core of the latest image has a motion (see "Where a storm is going"), which the map does not draw: only the town search
+and the trip use it. Until 2026-12-25 it was halfway between that of the core, followed from one image to the next, and that
+of its cell. Some 4 of every 10 cores could not be found again 30 minutes later, because their lines join and part.
 
-| Core moved with | Arrivals called, 5 nights | Came true | Arrivals called, other 5 | Came true |
-|---|---|---|---|---|
-| The arrow of its cell (before) | 22% | 73% | 20% | 72% |
-| Halfway between the two (now) | 33% | 73% | 26% | 73% |
-
-- Some 4 of every 10 cores are not found again 30 minutes later, because their lines join and part.
 - How strong a storm will be is not told: the best sign, the top near the core getting colder, was followed by more
   lightning only one time in three.
 
@@ -189,20 +217,23 @@ apart. The odds of the page come from these: in the other countries they are not
 | Answer | Times | Followed by lightning |
 |---|---|---|
 | Here: a core within 15 km | 4,350 | 94% |
-| Coming, up to 20 minutes after the image | 1,508 | 92% |
-| Coming, from 21 to 40 | 1,476 | 76% |
-| Coming, from 41 to 60 | 1,565 | 51% |
-| Coming, all of them | 4,549 | 73% |
-| Near: a core within 60 km, not coming | 4,212 | 28% |
-| Under the cloud of a storm, with its cores elsewhere | 14,102 | 30% |
-| None | 111,887 | 2% |
+| Coming, up to 20 minutes after the image | 1,665 | 92% |
+| Coming, from 21 to 40 | 1,595 | 79% |
+| Coming, from 41 to 60 | 1,741 | 57% |
+| Coming, all of them | 5,001 | 76% |
+| Near: a core within 60 km, not coming | 3,955 | 25% |
+| Under the cloud of a storm, with its cores elsewhere | 13,836 | 28% |
+| None | 111,958 | 2% |
 
-- It depends on the night: "coming" went from 60 to 81%. The distances were chosen with the night of the 22nd; without it,
-  67%.
+- It depends on the night: "coming" went from 67 to 80%. With the motion of before it was 4,551 times and 73%, and in each
+  night but the last (80 against 81%) it came true as often or more.
+- Two nights were not used to choose anything. The 23rd of December: 448 times and 75%, against 454 and 72%. The first 3 and
+  a half hours of the 13th of November: 328 and 87%, against 289 and 85%.
 - The hours on the page go from 30 minutes before the time of the arrow to 20 after it: 88% of the storms that came did so
   in them.
-- Only 33% of the 7,236 arrivals had been called "coming": many storms are born or grow near the town. That is why the page
-  never says that there is no risk, and gives the hour until which it looks.
+- Only 37% of the 7,069 arrivals had been called "coming", and 33% with the motion of before (30 and 29%, and 24 and 22%,
+  on the two nights apart): many storms are born or grow near the town. That is why the page never says that there is no
+  risk, and gives the hour until which it looks.
 - Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings came true.
 - South of 52° S the satellite sees almost no lightning, so the page gives no answer there.
 
@@ -233,17 +264,17 @@ credit of the road, with its link to report an error, stays in view because the 
 history of the browser, so the way back of the phone goes from the trip to its form, and only from there out of Yunque. With the
 GPS on, "Finalizar" and the way back ask "¿Finalizar?" for 5 seconds and act the second time, as the page would no longer warn.
 
-Measured again with the motion of each core on 25,080 invented trips (209 images of the same five nights, 60 to 600 km
+Measured on 25,680 invented trips (214 images of the same five nights, 60 to 600 km
 in a straight line, 75 km/h, leaving 17 minutes after the image). "Lightning" is one flash or more within 15 km of the car:
 
 | Answer | Times | With lightning |
 |---|---|---|
-| A storm where the car already is | 1,077 | 97% |
-| A storm further on | 1,004 | 75% |
-| None | 22,999 | 8% |
+| A storm where the car already is | 1,070 | 98% |
+| A storm further on | 1,032 | 79% |
+| None | 23,578 | 7% |
 
-- Only 41% of the 1,905 meetings that had not begun when leaving had been announced, and 38% with the arrow of the cell. On
-  the other five nights, 35 and 33%. The page never says that the way is free, and tells until when it looks.
+- Only 42% of the 1,714 trips that met lightning after leaving had been told so, and 39% with the motion of before. The page
+  never says that the way is free, and tells until when it looks.
 - Letting the storm or the car be 10 or 20 minutes early or late announced a few more (39 and 42%), and was wrong more
   often (67 and 61% instead of 71, with the point still on the highest top). So the hours are the ones of the arrow.
 - The trips were straight lines, not roads, and all of them on nights with storms.
@@ -282,7 +313,7 @@ would tell the place where it is (`waitAlarmOf`), and it heads the panel unless 
 Neither the circle nor the minutes are measured, and the trips below have no stops.
 
 Measured with 6,120 invented trips followed for their whole length over the same nights, 21,979 hours of driving, with
-images that arrive 17 minutes late:
+images that arrive 17 minutes late, and the motion of before 2026-12-25:
 
 | | |
 |---|---|
@@ -372,14 +403,12 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 - When the point goes from one crowd of flashes to another, the line of its path makes a zigzag.
 - The point is not the place of the rain. In a cell with few flashes it is the highest top, which can be far ahead of the
   storm; a large one can have several: the point stays on the same one while it is among the coldest (3 °C).
-- The speed is the average of two: that of the crowd of flashes, once it is in three images, and that of the centre of the
-  cell. The centre is the one of its cold core (−65 °C, at least 1,000 km²), or of the whole cell when it has none.
-  With the whole cloud always as the centre, a large storm lost its arrow each time that a second core appeared.
-- Merging cells move the centre without real movement. The speed is the median of the steps of the last hour, so one jump
-  of the centre does not turn the arrow once the cell is in four images. Several jumps in a row still can, and so can one
-  jump of the lightning while it has been in three images only. Waiting for a fourth did not make the arrows better.
-- The arrow waits for the third image of a cell. With two, about one arrow in eight pointed against the nearest large
-  storm; with three, one in ten. Some of those are real, because cells do not all move the same way.
+- Of a cell without lightning, the speed is that of its centre: the one of its cold core (−65 °C, at least 1,000 km²), or of
+  the whole cell when it has none. Merging cells move it without real movement. The speed is the median of the steps of the
+  last hour, so one jump does not turn the arrow once the cell is in four images, but several in a row can.
+- The arrow of a cell without lightning waits for its third image. With two, about one arrow in eight pointed against the
+  nearest large storm; with three, one in ten.
+- When clouds join, the name of the cell can still change, and with it whether it grows or weakens starts again.
 - The page stops at zoom 10: the satellite pixels are 2 km wide, so a closer view would only show a blur.
 - A cell slower than 5 km/h is called almost still and gets no arrow and no circles.
 - A cell without flashes that seems to go over 100 km/h gets no arrow and no circles either, and the page says that its

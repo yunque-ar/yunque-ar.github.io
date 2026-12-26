@@ -62,3 +62,10 @@ def test_a_night_without_its_end_stops_before_any_download(monkeypatch, capsys):
     with pytest.raises(SystemExit):
         backtest.main()
     assert "each --from needs its --to" in capsys.readouterr().err
+
+
+def test_the_backtest_uses_the_lightning_and_the_wind_as_the_page_does():
+    images = [(image([(-31.0, -64.0, 40, -60)], 10 * i), crowd(-31.0, -64.0)) for i in range(2)]
+    first, second = backtest.follow(images, lambda utc: np.stack([np.full((181, 360), 40.0)] * 2))
+    assert first.tracks[0].speed_kmh == pytest.approx(56.6, abs=0.1)  # only the wind
+    assert second.tracks[0].speed_kmh < 30  # and lightning that does not move

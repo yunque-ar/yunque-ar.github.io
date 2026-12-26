@@ -7,14 +7,14 @@ Give --from and --to again to add another night.
 
 import argparse
 import logging
-from collections.abc import Iterable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass
-from datetime import datetime, timedelta
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import numpy as np
 
-from yunque import cells, glm, goes, tracks
+from yunque import cells, glm, goes, motion, tracks
 
 log = logging.getLogger("backtest")
 
@@ -48,10 +48,26 @@ def load(start: datetime, end: datetime, cache: Path = CACHE) -> Iterator[tuple[
             yield goes.Image(utc, data["top_c"], data["y"], data["x"]), np.load(lightning)
 
 
-def follow(images: Iterable[tuple[goes.Image, np.ndarray]]) -> list[tracks.State]:
-    state, states = tracks.EMPTY, []
+def winds(utc: datetime, cache: Path = CACHE.parent / "winds") -> np.ndarray:
+    """The wind of the nearest three hours, the steps of the model, downloaded once and kept on disk."""
+    slot = datetime.fromtimestamp(round(utc.timestamp() / 10800) * 10800, UTC)
+    path = cache / f"{slot:%Y%m%dT%H}.npy"
+    if not path.exists():
+        cache.mkdir(parents=True, exist_ok=True)
+        np.save(path, motion.steering(slot))
+    return np.load(path)
+
+
+def follow(
+    images: Iterable[tuple[goes.Image, np.ndarray]], winds: Callable[[datetime], np.ndarray] | None = None
+) -> list[tracks.State]:
+    state, states, seen = tracks.EMPTY, [], {}
     for image, flashes in images:
-        state = tracks.update(state, cells.detect(image, flashes), image.utc)
+        seen[image.utc] = flashes
+        ages = [(m / 60, image.utc - timedelta(minutes=m)) for m in motion.BACK_MIN]
+        before = [(hours, seen[utc]) for hours, utc in ages if utc in seen]
+        guide = motion.guide(flashes, before, winds(image.utc) if winds else None)
+        state = tracks.update(state, cells.detect(image, flashes), image.utc, guide)
         states.append(state)
     return states
 
@@ -102,7 +118,8 @@ def main() -> None:
     args = parser.parse_args()
     if len(args.start) != len(args.end):
         parser.error(f"each --from needs its --to: got {len(args.start)} and {len(args.end)}")
-    states = follow(pair for window in zip(args.start, args.end, strict=True) for pair in load(*window))
+    images = (pair for window in zip(args.start, args.end, strict=True) for pair in load(*window))
+    states = follow(images, winds)
     log.info("%d images", len(states))
     for minutes in (30, 60):
         r = evaluate(states, minutes)

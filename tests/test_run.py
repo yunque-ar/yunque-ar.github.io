@@ -68,8 +68,16 @@ def clear(image):
     return np.zeros(image.top_c.shape)
 
 
-def execute(out, now, bucket, flashes=lightning, heights=high, tropopause=ceiling, covers=clear):
-    return run.run(out, now, bucket.keys, bucket.download, flashes, lambda _: [], heights, tropopause, covers)
+def windless(utc):
+    """The model without its wind."""
+    raise goes.SatelliteError("no run of the model")
+
+
+def execute(
+    out, now, bucket, flashes=lightning, heights=high, tropopause=ceiling, covers=clear, winds=windless
+):
+    sources = bucket.keys, bucket.download, flashes, lambda _: [], heights, tropopause, covers, winds
+    return run.run(out, now, *sources)
 
 
 def read(out):
@@ -160,6 +168,7 @@ def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hour
         heights=high,
         ceiling=ceiling,
         covers=clear,
+        winds=windless,
     )
     times = [f["utc"] for f in read(tmp_path)["frames"]]
     assert times == ["2026-12-23T00:30:00Z", "2026-12-23T00:40:00Z", "2026-12-23T00:50:00Z"]
@@ -340,18 +349,51 @@ def test_each_frame_has_the_outline_of_its_own_cores(tmp_path):
     assert frames[0]["cores"] != frames[-1]["cores"]  # the cell moves
 
 
-def test_each_core_of_the_last_image_has_its_motion_also_after_another_run(tmp_path):
-    def crowded(end):
-        return np.repeat(lightning(end), 100, axis=0)
+def crowds(end):
+    """A storm of 200 flashes that moves with the cell."""
+    minutes = (end - NOON) / timedelta(minutes=1)
+    return np.random.default_rng(1).normal((-31.4, -64.2 + minutes * 0.005), 0.05, (200, 2))
 
-    execute(tmp_path, NOON, Bucket(), flashes=crowded)
+
+def test_each_core_and_each_cell_with_lightning_has_a_motion(tmp_path):
+    for now in (NOON, NOON + timedelta(minutes=10)):
+        execute(tmp_path, now, Bucket(), flashes=crowds)
+        data = read(tmp_path)
+        assert len(data["cores"]) == len(data["frames"][-1]["cores"]) == 1
+        for found in (*data["cores"], *data["cells"]):
+            assert found["bearing_deg"] == pytest.approx(90, abs=10)
+            assert found["speed_kmh"] == pytest.approx(28.5, abs=4)
+
+
+def test_the_flashes_of_each_image_are_read_only_once(tmp_path):
+    asked = []
+
+    def counted(end):
+        asked.append(end)
+        return crowds(end)
+
+    execute(tmp_path, NOON, Bucket(), flashes=counted)
+    assert len(asked) == len(set(asked)) == run.FRAMES + 3  # and those of the half hour before the first one
+
+
+def test_a_storm_of_the_first_image_goes_with_the_wind(tmp_path):
+    def born(end):
+        return crowds(end) if end >= NOON else np.empty((0, 2))
+
+    def south(utc):
+        return np.stack([np.zeros((181, 360)), np.full((181, 360), -40.0)])
+
+    execute(tmp_path, NOON, Bucket(), flashes=born, winds=south)
     (core,) = read(tmp_path)["cores"]
-    assert core["bearing_deg"] == pytest.approx(90, abs=5)
-    assert core["speed_kmh"] == pytest.approx(28.5, abs=3)
-    execute(tmp_path, NOON + timedelta(minutes=10), Bucket(), flashes=crowded)
-    data = read(tmp_path)
-    assert len(data["cores"]) == len(data["frames"][-1]["cores"]) == 1
-    assert len(data["cores"][0]["path"]) == 7  # an hour of it, most of it from the run before
+    assert (core["speed_kmh"], core["bearing_deg"]) == (40, 180)
+
+
+def test_without_the_wind_or_any_flash_before_the_motion_of_a_core_is_unknown(tmp_path):
+    def born(end):
+        return crowds(end) if end >= NOON else np.empty((0, 2))
+
+    execute(tmp_path, NOON, Bucket(), flashes=born)
+    assert read(tmp_path)["cores"] == [{"speed_kmh": None, "bearing_deg": None}]
 
 
 def test_without_lightning_data_the_cores_are_unknown(tmp_path):

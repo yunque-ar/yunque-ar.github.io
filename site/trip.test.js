@@ -186,9 +186,9 @@ test('a danger tells its hours and its kilometres, and the trip its length', () 
 })
 
 test('how often the answer was right goes only with the answers that look ahead', () => {
-  assert.match(tripOddsOf(stormsOnWay(sky([cell(place(50))]), points, NOW), NOW), /7 de cada 10/)
+  assert.match(tripOddsOf(stormsOnWay(sky([cell(place(50))]), points, NOW), NOW), /8 de cada 10/)
   assert.match(tripOddsOf(stormsOnWay(sky([cell(place(5))]), points, NOW), NOW), /9 de cada 10/)
-  assert.match(tripOddsOf(stormsOnWay(sky([]), points, NOW), NOW), /8 de cada 100/)
+  assert.match(tripOddsOf(stormsOnWay(sky([]), points, NOW), NOW), /7 de cada 100/)
   assert.equal(tripOddsOf({ kind: 'late', stretches: [] }, NOW), null)
 })
 

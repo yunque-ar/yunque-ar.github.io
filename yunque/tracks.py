@@ -1,12 +1,16 @@
 """Follows each cell from one image to the next: direction, speed and trend."""
 
 import math
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 from itertools import pairwise
 from statistics import median
 
 from yunque.cells import Cell
+from yunque.motion import Motion, polar
+
+Guide = Callable[[float, float], Motion | None]  # what `motion.guide` gives
 
 EARTH_KM = 6371.0
 GATE_KM = 15.0  # a centre can jump this much because the shape of the cell changed
@@ -152,7 +156,21 @@ def _point(cell: Cell, utc: datetime, expected: tuple[float, float] | None = Non
     return Point(utc, cell.lat, cell.lon, cell.top_c, spot, cell.flashes, bool(cell.crowds))
 
 
-def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
+def _course(point: Point, guide: Guide | None) -> tuple[float, float] | None:
+    """Speed and bearing of a cell with lightning, which do not depend on which cell it was before."""
+    motion = guide(*point.spot) if guide and point.electric else None
+    if motion is None:
+        return None
+    speed, bearing = polar(motion)
+    return round(speed, 1), round(bearing, 1) % 360
+
+
+def _begin(name: str, cell: Cell, utc: datetime, guide: Guide | None) -> Track:
+    point = _point(cell, utc)
+    return Track(name, cell, (point,), *(_course(point, guide) or (None, None)))
+
+
+def _continue(track: Track, cell: Cell, utc: datetime, guide: Guide | None) -> Track:
     last, expected = track.points[-1], track.points[-1].spot
     if track.speed_kmh is not None:
         expected = move(
@@ -161,7 +179,8 @@ def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
     points = tuple(p for p in track.points if utc - p.utc <= KEEP) + (_point(cell, utc, expected),)
     first = next(p for p in points if utc - p.utc <= TREND_WINDOW or p is points[-2])
     recent = tuple(p for p in points if utc - p.utc <= SPEED_WINDOW)
-    speed, bearing = _velocity(recent) if len(recent) >= SPEED_POINTS else (None, None)
+    own = _velocity(recent) if len(recent) >= SPEED_POINTS else (None, None)
+    speed, bearing = _course(points[-1], guide) or own
     return Track(
         id=track.id,
         cell=cell,
@@ -173,9 +192,10 @@ def _continue(track: Track, cell: Cell, utc: datetime) -> Track:
     )
 
 
-def update(state: State, found: list[Cell], utc: datetime) -> State:
+def update(state: State, found: list[Cell], utc: datetime, guide: Guide | None = None) -> State:
     """State after a new image. An image that is not newer than the last one changes nothing.
 
+    A cell with lightning takes its course from `guide`; the others, from their own steps.
     A cell at sea is matched and then left out: if not, a neighbour on land could take its name and its path.
     """
     if state.utc is not None and utc <= state.utc:
@@ -188,9 +208,9 @@ def update(state: State, found: list[Cell], utc: datetime) -> State:
         if cell.at_sea:
             continue
         if i in matches:
-            tracks.append(_continue(matches[i], cell, utc))
+            tracks.append(_continue(matches[i], cell, utc, guide))
         else:
-            tracks.append(Track(f"c{next_id:04d}", cell, (_point(cell, utc),)))
+            tracks.append(_begin(f"c{next_id:04d}", cell, utc, guide))
             next_id += 1
     return State(utc, next_id, tuple(tracks))
 

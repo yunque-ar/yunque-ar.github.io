@@ -201,3 +201,34 @@ def test_the_arrow_is_between_the_motion_of_the_cloud_and_that_of_its_lightning(
     assert moving.bearing_deg == pytest.approx(90, abs=0.5)
     few = [(m, [cell if m > 10 else electric(-64 + 0.02 * m)]) for m, (cell,) in frames]
     assert follow(*few).tracks[0].speed_kmh > 80  # with two crowds only the cloud counts
+
+
+def test_a_cell_with_lightning_goes_where_its_storm_goes_from_its_first_image():
+    def east(lat, lon):
+        return 60.0, 0.0
+
+    state = tracks.update(tracks.EMPTY, [electric(-64, (-31, -64)), electric(-60)], T0, east)
+    assert [(t.speed_kmh, t.bearing_deg) for t in state.tracks] == [(60, 90), (None, None)]
+
+
+def test_two_storms_that_join_do_not_turn_the_arrow():
+    # 2026-12-25, near Cordoba: when clouds joined, the largest storm lost its arrow.
+    def east(lat, lon):
+        return 60.0, 0.0
+
+    state = tracks.EMPTY
+    for i, centre in enumerate((-64, -63.9, -62.0)):
+        state = tracks.update(
+            state, [electric(0, (-31, -64 + 0.1 * i), centre=centre)], T0 + timedelta(minutes=10 * i), east
+        )
+    (joined,) = state.tracks
+    assert (joined.id, joined.speed_kmh, joined.bearing_deg) == ("c0002", 60, 90)
+
+
+def test_when_nobody_knows_where_a_storm_goes_its_own_steps_tell_it():
+    state = tracks.EMPTY
+    for i in range(3):
+        lon = -64 + 0.1 * i
+        found = [electric(lon, (-31, lon))]
+        state = tracks.update(state, found, T0 + timedelta(minutes=10 * i), lambda lat, lon: None)
+    assert state.tracks[0].speed_kmh == pytest.approx(57.2, abs=0.5)

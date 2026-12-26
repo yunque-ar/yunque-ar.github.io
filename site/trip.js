@@ -260,6 +260,6 @@ export function lengthOf({ duration, distance: metres, kmh }) {
 
 // Measured with 25,080 invented trips over five nights, see "The trip" in the README.
 export function tripOddsOf({ kind, stretches: [first] }, now) {
-  const times = kind === 'clear' ? '8 de cada 100' : kind !== 'meet' ? null : first.from.at <= now + 2 * EVERY ? '9 de cada 10' : '7 de cada 10'
+  const times = kind === 'clear' ? '7 de cada 100' : kind !== 'meet' ? null : first.from.at <= now + 2 * EVERY ? '9 de cada 10' : '8 de cada 10'
   return times ? `En las pruebas, ${times} veces hubo rayos cerca.` : null
 }

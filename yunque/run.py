@@ -11,23 +11,25 @@ import re
 import shutil
 import sys
 from collections.abc import Callable
+from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
+from functools import cache
 from pathlib import Path
 
 import numpy as np
 
-from yunque import alerts, cells, clouds, cores, glm, goes, height, metar, render, tracks, tropopause
+from yunque import alerts, cells, clouds, glm, goes, height, metar, motion, render, tracks, tropopause
 
 log = logging.getLogger("yunque")
 
 # Raise it when a change moves the cells or the lines: the last 2 hours are then worked out again.
-METHOD = 4
+METHOD = 5
 FRAMES = 12
 KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
 
-# 80th percentile of the error in scripts/backtest.py (see README): 40.9 and 63.6 km.
-MARGINS_KM = {"30": 41, "60": 64}
+# 80th percentile of the error in scripts/backtest.py (see README): 40.3 and 68.6 km.
+MARGINS_KM = {"30": 41, "60": 69}
 BOUNDS = {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH}
 
 SITE = Path(__file__).parent.parent / "site"
@@ -42,28 +44,27 @@ def _pictures(frames: list[dict]) -> list[str]:
     return urls
 
 
-def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, tuple[cores.Core, ...], list[dict]]:
+def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, list[dict]]:
     """Last published state; from zero when there is none or it is damaged."""
     # An open page follows its chosen cell by id, so a new start must not repeat the old ones.
     zero = tracks.State(utc=None, next_id=int(now.timestamp()), tracks=())
     if not path.exists():
-        return zero, (), []
+        return zero, []
     try:
         data = json.loads(path.read_text("utf-8"))
         if data.get("method") != METHOD or data.get("bounds") != BOUNDS:  # old pictures would be stretched
             log.info("previous data was worked out in another way or over another area, starting from zero")
-            return zero, (), []
+            return zero, []
         state, frames = tracks.from_json(data), list(data["frames"])
-        active = cores.from_json(data["cores"])
         if state.utc is None or state.utc > now:  # also fails without a time zone
             raise ValueError(f"impossible image time: {state.utc}")
         if not isinstance(state.next_id, int):
             raise ValueError("next_id is not a number")
         _pictures(frames)
-        return state, active, frames
+        return state, frames
     except (ValueError, KeyError, TypeError) as error:
         log.warning("previous data is damaged, starting from zero: %s", error)
-        return zero, (), []
+        return zero, []
 
 
 def _flashes(start: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarray | None:
@@ -102,6 +103,26 @@ def _tropopause(now: datetime, read: Callable[[datetime], np.ndarray]) -> np.nda
         return None
 
 
+def _winds(now: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarray | None:
+    """Without the wind, the lightning alone tells where the storms go."""
+    try:
+        return read(now)
+    except goes.SatelliteError as error:
+        log.warning("no wind: %s", error)
+        return None
+
+
+def _course(line: list[tuple[float, float]], guide: tracks.Guide) -> dict:
+    """The motion of an active core, for the page."""
+    lons, lats = zip(*line, strict=True)
+    found = guide(sum(lats) / len(lats), sum(lons) / len(lons))
+    speed, bearing = motion.polar(found) if found else (None, None)
+    return {
+        "speed_kmh": None if found is None else round(speed, 1),
+        "bearing_deg": None if found is None else round(bearing, 1) % 360,
+    }
+
+
 def _turns(path: Path, airports: list[dict], state: tracks.State) -> list[dict]:
     """The wind turns seen so far and how each cell was moving. Kept to be studied: no arrow uses them."""
     try:
@@ -137,11 +158,12 @@ def run(
     heights: Callable[[goes.Image], np.ndarray] = height.heights,
     ceiling: Callable[[datetime], np.ndarray] = tropopause.read,
     covers: Callable[[goes.Image], np.ndarray] = clouds.probability,
+    winds: Callable[[datetime], np.ndarray] = motion.steering,
 ) -> int:
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
     json_path = data_dir / "cells.json"
-    state, active, frames = _load_previous(json_path, now)
+    state, frames = _load_previous(json_path, now)
     keys = list_keys(now - LOOKBACK, now)[-FRAMES:]
     new = [k for k in keys if state.utc is None or goes.scan_start(k) > state.utc]
     if not new and state.utc is None:
@@ -152,20 +174,26 @@ def run(
 
     reports = airports(now)
     places = {a["code"]: (a["lat"], a["lon"]) for a in reports or ()}
-    tropopause_c = _tropopause(now, ceiling)
+    tropopause_c, wind = _tropopause(now, ceiling), _winds(now, winds)
+    lightning = cache(lambda start: _flashes(start, flashes))  # each image looks at those before it too
     drawn: dict[str, bytes] = {}
     added = 0
     outside = None  # flashes far from every cell in the latest image
+    courses: list[dict] = []  # of the active cores of the latest image
     for key in new:
         try:
             image = download(key)
         except goes.SatelliteError as error:
             log.warning("skipping one image: %s", error)
             continue
-        seen = _flashes(image.utc, flashes)
+        starts = [image.utc - timedelta(minutes=m) for m in (0, *motion.BACK_MIN)]
+        with ThreadPoolExecutor() as pool:
+            seen, *past = pool.map(lightning, starts)
+        before = [(m / 60, f) for m, f in zip(motion.BACK_MIN, past, strict=True) if f is not None]
+        guide = None if seen is None else motion.guide(seen, before, wind)
         found = cells.detect(image, seen, places, _heights(image, heights), tropopause_c)
         outside = None if seen is None else len(seen) - sum(c.flashes or 0 for c in found)
-        state = tracks.update(state, found, image.utc)
+        state = tracks.update(state, found, image.utc, guide)
         name = f"frames/{image.utc:%Y%m%dT%H%MZ}"
         url, cover_url = f"{name}.webp", None
         drawn[url] = render.frame(image)
@@ -173,7 +201,7 @@ def run(
             cover_url = f"{name}-clouds.webp"
             drawn[cover_url] = cover
         lines = None if seen is None else cells.active_cores(image, seen)
-        active = cores.update(active, lines or [], state)
+        courses = [_course(line, guide) for line in lines or []]
         frames = [*frames, {"utc": tracks.iso(image.utc), "url": url, "clouds": cover_url, "cores": lines}]
         added += 1
         log.info("%s: %d cells", tracks.iso(image.utc), len(state.tracks))
@@ -199,8 +227,7 @@ def run(
         "margins_km": MARGINS_KM,
         "flashes_outside": outside,
         "airports": None if reports is None else [a for a in reports if matters(a)],
-        # In the order of the lines of the last frame; after them, those that may have a line again.
-        "cores": cores.to_json(active),
+        "cores": courses,  # in the order of the lines of the last frame
         **tracks.to_json(state),
     }
     json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")
