@@ -77,3 +77,13 @@ def test_an_impossible_wind_is_not_used(monkeypatch):
     monkeypatch.setattr(gfs, "field", lambda name, utc, fetch: np.full((181, 360), 9999.0))
     with pytest.raises(goes.SatelliteError):
         motion.steering(T0)
+
+
+def test_the_lightning_is_gathered_by_place_with_the_course_of_its_storm():
+    flashes = np.array([[-31.01, -64.02], [-31.03, -63.98], [-33.0, -61.0]])
+    rows = motion.carried(flashes, lambda lat, lon: (50.4, -10.0) if lat > -32 else None)
+    assert rows == [[-61.0, -33.0, 1, 0, 0], [-64.0, -31.02, 2, 50, -10]]  # without a course it stays
+
+
+def test_no_lightning_is_no_place():
+    assert motion.carried(np.empty((0, 2)), lambda lat, lon: (1, 1)) == []

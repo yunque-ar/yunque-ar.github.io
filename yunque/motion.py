@@ -7,6 +7,7 @@ one, or that has just been born, has a course too. See "Where a storm is going" 
 import math
 from collections.abc import Callable
 from datetime import datetime
+from functools import cache
 
 import numpy as np
 from scipy.ndimage import gaussian_filter, map_coordinates
@@ -26,6 +27,8 @@ NEAR_BEST = 0.05  # the answer is the middle of the courses that match almost as
 WIND_SHARE = 0.5  # against 1 for a lightning that matches perfectly
 LEVELS = ("700 mb", "500 mb")  # some 3 and 6 km high: the wind that carries a storm, below its anvil
 MOST_KMH = 500
+PLACE = 0.1  # degrees: the page gets the flashes of each place together, up to some 1,200 places
+TOGETHER = 0.4  # the lightning of some 40 km goes the same way
 
 
 def polar(motion: Motion) -> tuple[float, float]:
@@ -110,3 +113,17 @@ def guide(
         return tuple(sum(course[i] * share for course, share in known) / total for i in (0, 1))
 
     return motion
+
+
+def carried(flashes: np.ndarray, guide: Callable[[float, float], Motion | None]) -> list[list[float]]:
+    """The lightning gathered by place: longitude, latitude, flashes, and speed to the east and north."""
+    places, which, counts = np.unique(
+        np.rint(flashes / PLACE).astype(int), axis=0, return_inverse=True, return_counts=True
+    )
+    middles = np.stack([np.bincount(which.ravel(), flashes[:, i]) for i in (0, 1)], axis=1) / counts[:, None]
+    course = cache(lambda row, col: guide(row * TOGETHER, col * TOGETHER) or (0.0, 0.0))
+    boxes = np.rint(places * PLACE / TOGETHER).astype(int).tolist()
+    return [
+        [round(lon, 2), round(lat, 2), count, *(round(speed) for speed in course(*box))]
+        for (lat, lon), count, box in zip(middles.tolist(), counts.tolist(), boxes, strict=True)
+    ]

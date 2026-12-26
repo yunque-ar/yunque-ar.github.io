@@ -21,7 +21,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | `yunque/coast.py` | Tells the open sea from the land, with `yunque/land.png` |
 | `yunque/cells.py` | Finds the cells and counts the flashes of each one. The thresholds start here; its comment says where they are repeated |
 | `yunque/tracks.py` | Matches cells between images: speed, bearing, trend |
-| `yunque/cores.py` | Follows each active core between images, to tell where its lightning is going |
+| `yunque/motion.py` | Tells where a storm is going, from its lightning of the last half hour and the wind aloft |
 | `yunque/render.py` | Draws each image as two WebP aligned with the map: the storms and all the clouds |
 | `yunque/metar.py` | Reads the reports and forecasts of the airports |
 | `yunque/alerts.py` | Reads the storm alerts of the SMN |
@@ -207,33 +207,51 @@ of its cell. Some 4 of every 10 cores could not be found again 30 minutes later,
 ## Does it come to my town?
 
 The search takes a town of `site/cities.json`, 1,187 of Argentina, 154 of Uruguay, 172 of Paraguay and 1,225 of Paraná,
-Santa Catarina and Rio Grande do Sul, and answers with the active cores of the latest image (`site/town.js`). Each core goes on with its motion (see "Active cores") for 60 minutes. If it passes within 15 km of
-the town, plus 0.2 km per minute ahead, the storm is coming. The town is kept in the browser and is never sent.
+Santa Catarina and Rio Grande do Sul, and answers with all the lightning of the latest image (`site/town.js`). Each
+flash goes on along the course of its storm (see "Where a storm is going") for 60 minutes, and falls again every 10. Those
+that would fall within 20 km of the town are counted: with 6 or more the storm is coming, and with fewer it may come. The
+town is kept in the browser and is never sent. `cells.json` brings the lightning gathered by tenth of a degree, with its
+course (`carried` in `yunque/motion.py`): up to 1,200 places and 30 KB before it is compressed.
 
-Measured on 214 images of five nights of December 2026 (1, 8, 13, 18 and 22), over 650 Argentine towns at least 25 km
-apart. The odds of the page come from these: in the other countries they are not measured.
-"Lightning" is one flash or more within 15 km of the town from 10 to 60 minutes after the start of the image:
+Measured with the code of the page on 327 images of eight nights of 2026, over 650 Argentine towns at least 25 km apart.
+The odds of the page come from these: in the other countries they are not measured. "Lightning" is one flash or more within
+15 km of the town from 10 to 60 minutes after the start of the image:
 
 | Answer | Times | Followed by lightning |
 |---|---|---|
-| Here: a core within 15 km | 4,350 | 94% |
-| Coming, up to 20 minutes after the image | 1,665 | 92% |
-| Coming, from 21 to 40 | 1,595 | 79% |
-| Coming, from 41 to 60 | 1,741 | 57% |
-| Coming, all of them | 5,001 | 76% |
-| Near: a core within 60 km, not coming | 3,955 | 25% |
-| Under the cloud of a storm, with its cores elsewhere | 13,836 | 28% |
-| None | 111,958 | 2% |
+| Here: a flash within 15 km | 12,635 | 88% |
+| Coming, all of them | 7,047 | 71% |
+| Coming, with 100 flashes or more | 2,224 | 88% |
+| Coming, with 30 to 99 | 1,787 | 74% |
+| Coming, with 6 to 29 | 3,036 | 56% |
+| May come: 1 to 5 flashes | 3,239 | 38% |
+| Near: a core within 60 km, and no lightning on its way | 4,237 | 17% |
+| Under the cloud of a storm, and no lightning on its way | 17,913 | 10% |
+| None | 167,479 | 1% |
 
-- It depends on the night: "coming" went from 67 to 80%. With the motion of before it was 4,551 times and 73%, and in each
-  night but the last (80 against 81%) it came true as often or more.
-- Two nights were not used to choose anything. The 23rd of December: 448 times and 75%, against 454 and 72%. The first 3 and
-  a half hours of the 13th of November: 328 and 87%, against 289 and 85%.
-- The hours on the page go from 30 minutes before the time of the arrow to 20 after it: 88% of the storms that came did so
-  in them.
-- Only 37% of the 7,069 arrivals had been called "coming", and 33% with the motion of before (30 and 29%, and 24 and 22%,
-  on the two nights apart): many storms are born or grow near the town. That is why the page never says that there is no
-  risk, and gives the hour until which it looks.
+By the time ahead, "coming" came true 80% of the times up to 20 minutes after the image, 63% at 30 and 40, and 48% at 50
+and 60.
+
+Until 2026-12-26 only the active cores moved, which leaves out the loose lightning. The arrivals are the times that lightning
+came to a town that had none within 15 km:
+
+| Nights | Arrivals | Called before | Called now | Calls that came true, before | Now |
+|---|---|---|---|---|---|
+| 1, 8, 13, 18 and 22 December, used to choose the rule | 7,069 | 37% | 49% | 70% | 70% |
+| 7 October, 13 November and 23 December, kept apart | 2,909 | 29% | 43% | 74% | 70% |
+
+- Another 1 of 8 arrivals came after "may come". The rest, some 4 of 10, had no sign at all: many storms are born or grow
+  near the town. That is why the page never says that there is no risk, and gives the hour until which it looks.
+- The nights apart had no part in the rule nor in the 20 km. The 6 flashes are the lowest number that kept the calls as true as
+  before on the first five, but they were picked with the numbers of all eight in view.
+- On the 13th of November the calls came true less often than before: 67 against 78%, with twice as many arrivals called.
+- Of the arrivals from 20 minutes after the image on, which leave time to do something, 44% were called, and 36% before.
+- A logistic regression with everything at hand (distance, flashes, temperature, trend, wind) called 57% with the same truth,
+  and decision trees no more. The count of flashes is nearly as good and can be explained.
+- The hours on the page go from 20 minutes before the time of the first lightning to 30 after it: 92% of the storms that came
+  did so in them.
+- Not following each storm is also what did better with radar and lightning in Switzerland
+  ([paper](https://arxiv.org/abs/2203.10114)).
 - Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings came true.
 - South of 52° S the satellite sees almost no lightning, so the page gives no answer there.
 
@@ -344,11 +362,11 @@ The alarm is only for the place of the device, and only while the page is open (
 
 | Colour | When |
 |---|---|
-| Red | An active core within 15 km, one that would come up to 40 minutes after the image, or a very short term notice of the SMN |
-| Orange | A core that would come from 41 to 60 minutes after the image |
+| Red | Lightning within 15 km, a storm that would come up to 40 minutes after the image, or a very short term notice of the SMN |
+| Orange | A storm that would come later, up to 60 minutes after the image |
 
-- The image is 12 to 22 minutes old when it arrives, so the alarm is half an hour early at best. Four of five arrivals have
-  no warning before the storm is near.
+- The image is 12 to 22 minutes old when it arrives, so the alarm is half an hour early at best. Only one of
+  three arrivals was called and came 20 minutes or more after the image. "May come" gives no alarm.
 - Hail and wind are named only when the text of the SMN names them. The satellite cannot see them.
 - The place is never sent nor written down: the browser keeps only that the person chose to use it.
 - A closed alarm comes back if it gets worse, or after an hour. On a trip, closing the one of a storm does not silence the

@@ -3,22 +3,25 @@
 import { ageOf, cellAt, clock, COUNTRIES, destination, direction, distance, isInside, isMoving } from './geo.js'
 
 const RAD = Math.PI / 180
+const DEGREE_KM = 111.2
 const MOST = 8 // towns in the answer to a search
 const ALIASES = {
   primero: '1', dos: '2', tres: '3', cinco: '5', nueve: '9', veinticinco: '25',
   general: 'gral', coronel: 'cnel', gobernador: 'gdor', santa: 'sta', santo: 'sto', 'ciudad de buenos aires': 'caba capital federal',
 }
 
-// Measured with five nights of December 2026, see "Does it come to my town?" in the README.
+// Measured with eight nights of 2026, see "Does it come to my town?" in the README.
 const HERE_KM = 15
 const SPREAD_KM = 0.2 // more margin per minute ahead
-const STEPS = [0, 10, 20, 30, 40, 50, 60]
-const EARLY = 30 // minutes that a storm may come before its time, and after it
-const LATE = 20
+const PASS_KM = 20 // lightning that goes by closer than this may fall in the town
+const ENOUGH = 6 // flashes that would go by: with fewer than these, it came less than half of the times
+const STEPS = [10, 20, 30, 40, 50, 60]
+const EARLY = 20 // minutes that a storm may come before its time, and after it
+const LATE = 30
 const NEAR_KM = 60
 export const SOUTH = -52 // past it the satellite sees almost no lightning
-const ODDS = { under: '3 de cada 10', near: '1 de cada 4', clear: '2 de cada 100' }
-const COMING = [[20, '9 de cada 10'], [40, '8 de cada 10'], [60, '6 de cada 10']] // up to these minutes from the image
+const ODDS = { may: '4 de cada 10', under: '1 de cada 10', near: '2 de cada 10', clear: '1 de cada 100' }
+const COMING = [[30, '6 de cada 10'], [100, '7 de cada 10'], [Infinity, '9 de cada 10']] // with fewer flashes than these
 
 const isAbroad = ({ properties }) => properties.country !== 'AR'
 const plain = (text) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -67,26 +70,38 @@ export function reaches({ line, motion }, { lat, lon }, min) {
   return isInside(line, y, x) || farFrom(line, y, x) <= HERE_KM + SPREAD_KM * min
 }
 
-/** Minutes until a core reaches a place with its course, or null. */
-const minutesTo = (storm, lat, lon) => (isMoving(storm.motion) ? STEPS.find((min) => reaches(storm, { lat, lon }, min)) ?? null : null)
+/** The places with lightning that will be this close to a place, these minutes after the image. */
+const lightningBy = (lightning, { lat, lon }, min, within) => lightning.filter(([x, y, , east, north]) => {
+  const hours = min / 60
+  return distance(lat, lon, y + (north * hours) / DEGREE_KM, x + (east * hours) / DEGREE_KM / Math.cos(y * RAD)) <= within
+})
 
-/** What the active cores of the latest image are about to do to a place. */
+/** What the lightning of the latest image is about to do to a place. */
 export function outlookOf(data, { lat, lon }, now) {
-  const { image_utc: utc, cells, frames } = data
+  const { image_utc: utc, cells, frames, lightning } = data
   if (ageOf(utc, now).expired) return { kind: 'late' }
   if (lat < SOUTH) return { kind: 'south' }
-  if (!frames.at(-1).cores) return { kind: 'blind' }
+  if (!frames.at(-1).cores || !lightning) return { kind: 'blind' }
   const storms = coresNow(data).map((core) => {
     const { line } = core
     const [x, y] = middle(line)
     const km = isInside(line, lat, lon) ? 0 : farFrom(line, lat, lon)
     const from = (Math.atan2((x - lon) * Math.cos(lat * RAD), y - lat) / RAD + 360) % 360
-    const storm = { ...core, km, from }
-    return { ...storm, minutes: minutesTo(storm, lat, lon) }
+    return { ...core, km, from }
   }).sort((a, b) => a.km - b.km)
   if (storms[0]?.km <= HERE_KM) return { ...storms[0], kind: 'here' }
-  const coming = storms.filter(({ minutes }) => minutes !== null).sort((a, b) => a.minutes - b.minutes)
-  if (coming.length) return { ...coming[0], kind: 'coming' }
+  const by = (min, within) => lightningBy(lightning, { lat, lon }, min, within)
+  const whose = (places) => {
+    const line = places.map(([x, y]) => [x, y])
+    const [x, y] = middle(line)
+    return { line, cell: cellAt(cells, y, x) }
+  }
+  const here = by(0, HERE_KM)
+  if (here.length) return { ...whose(here), kind: 'here' }
+  // A storm goes on with its lightning: each flash falls again every ten minutes, further along its way.
+  const passing = STEPS.map((min) => by(min, PASS_KM))
+  const flashes = passing.flat().reduce((sum, [, , count]) => sum + count, 0)
+  if (flashes) return { ...whose([...new Set(passing.flat())]), kind: flashes < ENOUGH ? 'may' : 'coming', flashes, minutes: STEPS.find((_, i) => passing[i].length) }
   const cover = cellAt(cells, lat, lon)
   if (cover?.flashes) return { kind: 'under', cell: cover }
   return storms[0]?.km <= NEAR_KM ? { ...storms[0], kind: 'near' } : { kind: 'clear' }
@@ -111,8 +126,9 @@ export function wordsOf({ kind, motion, km, from, minutes }, name, utc, now) {
     late: () => ['No se puede decir con datos atrasados', `La última imagen es de las ${clock(utc)}.`],
     blind: () => ['No se puede decir sin datos de rayos', 'La última imagen llegó sin ellos. Suele durar unos minutos.'],
     south: () => ['No se puede decir tan al sur', 'El satélite casi no ve rayos más allá de los 52° S.'],
-    here: () => [`Hay una tormenta con rayos en ${name} o a menos de ${HERE_KM} km`, `Así estaba en la imagen de las ${clock(utc)}.`],
+    here: () => [`Hay rayos en ${name} o a menos de ${HERE_KM} km`, `Así estaba en la imagen de las ${clock(utc)}.`],
     coming: () => [`Una tormenta con rayos va hacia ${name}`, timesOf(minutes, utc, now)],
+    may: () => [`Podrían llegar rayos a ${name}`, 'Por ahora son pocos los que van hacia ahí.'],
     under: () => [`La nube de una tormenta cubre ${name}`, 'Sus rayos se concentran en otra parte, pero pueden llegar.'],
     near: () => [`Hay una tormenta con rayos a ${Math.round(km)} km al ${direction(from)} de ${name}`, courseOf(motion)],
     clear: () => [`No se ve ninguna tormenta con rayos que llegue a ${name} antes de las ${end}`, 'Igual puede nacer una cerca, y eso no se anticipa.'],
@@ -120,7 +136,7 @@ export function wordsOf({ kind, motion, km, from, minutes }, name, utc, now) {
 }
 
 /** How often lightning came within the next hour after each answer, or null for the answers that do not look ahead. */
-export function oddsOf({ kind, minutes }) {
-  const times = kind === 'coming' ? COMING.find(([most]) => minutes <= most)[1] : ODDS[kind]
-  return times ? `En cinco noches de prueba, ${times} veces que dio esta respuesta hubo rayos a ${HERE_KM} km o menos en la hora siguiente.` : null
+export function oddsOf({ kind, flashes }) {
+  const times = kind === 'coming' ? COMING.find(([fewer]) => flashes < fewer)[1] : ODDS[kind]
+  return times ? `En ocho noches de prueba, ${times} veces que dio esta respuesta hubo rayos a ${HERE_KM} km o menos en la hora siguiente.` : null
 }

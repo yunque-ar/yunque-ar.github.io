@@ -175,7 +175,7 @@ def run(
     reports = airports(now)
     places = {a["code"]: (a["lat"], a["lon"]) for a in reports or ()}
     tropopause_c, wind = _tropopause(now, ceiling), _winds(now, winds)
-    lightning = cache(lambda start: _flashes(start, flashes))  # each image looks at those before it too
+    flashes_of = cache(lambda start: _flashes(start, flashes))  # each image looks at those before it too
     drawn: dict[str, bytes] = {}
     added = 0
     outside = None  # flashes far from every cell in the latest image
@@ -188,7 +188,7 @@ def run(
             continue
         starts = [image.utc - timedelta(minutes=m) for m in (0, *motion.BACK_MIN)]
         with ThreadPoolExecutor() as pool:
-            seen, *past = pool.map(lightning, starts)
+            seen, *past = pool.map(flashes_of, starts)
         before = [(m / 60, f) for m, f in zip(motion.BACK_MIN, past, strict=True) if f is not None]
         guide = None if seen is None else motion.guide(seen, before, wind)
         found = cells.detect(image, seen, places, _heights(image, heights), tropopause_c)
@@ -203,6 +203,7 @@ def run(
         lines = None if seen is None else cells.active_cores(image, seen)
         courses = [_course(line, guide) for line in lines or []]
         frames = [*frames, {"utc": tracks.iso(image.utc), "url": url, "clouds": cover_url, "cores": lines}]
+        latest = seen, guide
         added += 1
         log.info("%s: %d cells", tracks.iso(image.utc), len(state.tracks))
     if not drawn:
@@ -228,6 +229,7 @@ def run(
         "flashes_outside": outside,
         "airports": None if reports is None else [a for a in reports if matters(a)],
         "cores": courses,  # in the order of the lines of the last frame
+        "lightning": None if latest[0] is None else motion.carried(*latest),
         **tracks.to_json(state),
     }
     json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")

@@ -402,6 +402,16 @@ def test_without_lightning_data_the_cores_are_unknown(tmp_path):
 
     execute(tmp_path, NOON, Bucket(), flashes=broken)
     assert read(tmp_path)["frames"][-1]["cores"] is None
+    assert read(tmp_path)["lightning"] is None
+
+
+def test_all_the_lightning_of_the_latest_image_is_published_with_its_course(tmp_path):
+    execute(tmp_path, NOON, Bucket(), flashes=crowds)
+    lightning = read(tmp_path)["lightning"]
+    assert sum(count for _, _, count, _, _ in lightning) == 200
+    for lon, lat, _, east, north in lightning:
+        assert (lon, lat) == (pytest.approx(-64.2, abs=0.3), pytest.approx(-31.4, abs=0.3))
+        assert (east, north) == (pytest.approx(28.5, abs=5), pytest.approx(0, abs=5))
 
 
 def test_the_tropopause_is_published_and_the_map_goes_on_without_it(tmp_path):
