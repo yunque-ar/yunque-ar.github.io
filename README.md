@@ -208,10 +208,10 @@ of its cell. Some 4 of every 10 cores could not be found again 30 minutes later,
 
 The search takes a town of `site/cities.json`, 1,187 of Argentina, 154 of Uruguay, 172 of Paraguay and 1,225 of Paraná,
 Santa Catarina and Rio Grande do Sul, and answers with all the lightning of the latest image (`site/town.js`). Each
-flash goes on along the course of its storm (see "Where a storm is going") for 60 minutes, and falls again every 10. Those
-that would fall within 20 km of the town are counted: with 6 or more the storm is coming, and with fewer it may come. The
-town is kept in the browser and is never sent. `cells.json` brings the lightning gathered by tenth of a degree, with its
-course (`carried` in `yunque/motion.py`): up to 1,200 places and 30 KB before it is compressed.
+flash goes on along the course of its storm (see "Where a storm is going") for 60 minutes, and falls again every 10. Each
+fall within 20 km of the town is counted, so one flash counts up to six times: with 6 or more the storm is coming, and with
+fewer it may come. The town is kept in the browser and is never sent. `cells.json` brings the lightning gathered by tenth of
+a degree, with its course (`carried` in `yunque/motion.py`): up to 1,200 places and 30 KB before it is compressed.
 
 Measured with the code of the page on 327 images of eight nights of 2026, over 650 Argentine towns at least 25 km apart.
 The odds of the page come from these: in the other countries they are not measured. "Lightning" is one flash or more within
@@ -244,6 +244,7 @@ came to a town that had none within 15 km:
   near the town. That is why the page never says that there is no risk, and gives the hour until which it looks.
 - The nights apart had no part in the rule nor in the 20 km. The 6 flashes are the lowest number that kept the calls as true as
   before on the first five, but they were picked with the numbers of all eight in view.
+- Of the "coming" answers, 21% had fewer than 6 different flashes: 54% of those came true, and 75% of the rest.
 - On the 13th of November the calls came true less often than before: 67 against 78%, with twice as many arrivals called.
 - Of the arrivals from 20 minutes after the image on, which leave time to do something, 44% were called, and 36% before.
 - A logistic regression with everything at hand (distance, flashes, temperature, trend, wind) called 57% with the same truth,

@@ -122,6 +122,16 @@ test('lightning too scattered for a core comes too, and little of it only may', 
   assert.match(say(loose(1)), /Podrían llegar rayos a Achiras/)
 })
 
+test('six flashes are coming and five only may, and one that stays close counts at every step', () => {
+  const answer = (km, count, speed) => {
+    const { kind, flashes } = outlook({ ...dataOf(), lightning: [flashesAt(kmWest(km), count, 90, speed)] })
+    return [kind, flashes]
+  }
+  // From 78 km it is closer than 20 km only at the minute 60.
+  assert.deepEqual([answer(78, 5, 60), answer(78, 6, 60)], [['may', 5], ['coming', 6]])
+  assert.deepEqual(answer(17, 1, 0), ['coming', 6])
+})
+
 test('lightning next to the town is here, with a core or without it', () => {
   const data = { ...dataOf(), lightning: [flashesAt(kmWest(10), 1, 270, 60)] }
   assert.equal(outlook(data).kind, 'here')
