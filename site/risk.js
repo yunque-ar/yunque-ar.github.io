@@ -64,10 +64,11 @@ export function alertFactOf(found, cell, now, { unread = null, abroad = false } 
   return { icon: 'warning', risk: alert.level, text: [`${titleOf(alert)}.`, `${whenOf(alert, now)}.`, unread].filter(Boolean).join(' ') }
 }
 
-/** The dangers that a text of the SMN names, or an empty text. Yunque cannot see hail or wind. */
+/** The dangers that a text of the SMN names, or an empty text: of several winds, the strongest. Yunque cannot see hail or wind. */
 export function hazardsOf(text) {
   const plain = text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
-  const [, more, kmh] = plain.match(/rafagas[^.;]*?(superar[^.;]*?)?(\d+) km\/h/) ?? []
+  const winds = [...plain.matchAll(/rafagas[^.;]*?(superar[^.;]*?)?(\d+) km\/h/g)]
+  const [, more, kmh] = winds.toSorted((a, b) => b[2] - a[2] || Boolean(b[1]) - Boolean(a[1]))[0] ?? []
   return LIST.format([
     plain.includes('granizo') && 'granizo',
     kmh ? `ráfagas de ${more ? 'más de' : 'hasta'} ${kmh} km/h` : plain.includes('rafagas') && 'ráfagas',

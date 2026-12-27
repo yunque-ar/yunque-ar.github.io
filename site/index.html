@@ -28,7 +28,7 @@
     <link rel="stylesheet" href="style.css" />
   </head>
   <body>
-    <!-- Icons: Phosphor, and the car of Lucide. -->
+    <!-- Icons: Phosphor, and the car and the pencil of Lucide. -->
     <svg width="0" height="0" hidden>
       <symbol id="i-moon" viewBox="0 0 256 256"><path d="M216 156A96 96 0 0 1 100 40a96 96 0 1 0 116 116Z" /></symbol>
       <symbol id="i-sun" viewBox="0 0 256 256"><circle cx="128" cy="128" r="52" /><path fill="none" stroke="currentColor" stroke-width="24" stroke-linecap="round" d="M128 20v24M128 212v24M20 128h24M212 128h24M52 52l17 17M187 187l17 17M204 52l-17 17M69 187l-17 17" /></symbol>
@@ -60,6 +60,7 @@
       <symbol id="i-storm" viewBox="0 0 256 256"><path d="M156,168H132.53l-14.4,24H144a8,8,0,0,1,6.86,12.12l-24,40a8,8,0,0,1-13.72-8.24L129.87,208H104a8,8,0,0,1-6.86-12.12L113.87,168h-37C48.12,168,24.2,145.07,24,116.36A52.09,52.09,0,0,1,61.35,66.1a4,4,0,0,1,5,4.78A92.48,92.48,0,0,0,64,87.39,8.14,8.14,0,0,0,71.41,96l.6,0a8.18,8.18,0,0,0,8.08-7.72A76,76,0,1,1,156,168Z" /></symbol>
       <symbol id="i-here" viewBox="0 0 256 256"><path d="M232,120h-8.34A96.14,96.14,0,0,0,136,32.34V24a8,8,0,0,0-16,0v8.34A96.14,96.14,0,0,0,32.34,120H24a8,8,0,0,0,0,16h8.34A96.14,96.14,0,0,0,120,223.66V232a8,8,0,0,0,16,0v-8.34A96.14,96.14,0,0,0,223.66,136H232a8,8,0,0,0,0-16Zm-32,16h7.6A80.15,80.15,0,0,1,136,207.6V200a8,8,0,0,0-16,0v7.6A80.15,80.15,0,0,1,48.4,136H56a8,8,0,0,0,0-16H48.4A80.15,80.15,0,0,1,120,48.4V56a8,8,0,0,0,16,0V48.4A80.15,80.15,0,0,1,207.6,120H200a8,8,0,0,0,0,16Zm-32-8a40,40,0,1,1-40-40A40,40,0,0,1,168,128Z" /></symbol>
       <symbol id="i-bell" viewBox="0 0 256 256"><path d="M224,71.1a8,8,0,0,1-10.78-3.42,94.13,94.13,0,0,0-33.46-36.91,8,8,0,1,1,8.54-13.54,111.46,111.46,0,0,1,39.12,43.09A8,8,0,0,1,224,71.1ZM35.71,72a8,8,0,0,0,7.1-4.32A94.13,94.13,0,0,1,76.27,30.77a8,8,0,1,0-8.54-13.54A111.46,111.46,0,0,0,28.61,60.32,8,8,0,0,0,35.71,72Zm186.1,103.94A16,16,0,0,1,208,200H167.2a40,40,0,0,1-78.4,0H48a16,16,0,0,1-13.79-24.06C43.22,160.39,48,138.28,48,112a80,80,0,0,1,160,0C208,138.27,212.78,160.38,221.81,175.94ZM150.62,200H105.38a24,24,0,0,0,45.24,0Z" /></symbol>
+      <symbol id="i-pencil" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21.17 6.81a1 1 0 0 0-3.99-3.98L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z" /><path d="m15 5 4 4" /></g></symbol>
       <symbol id="i-car" viewBox="0 0 24 24"><g fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" /><circle cx="7" cy="17" r="2" /><path d="M9 17h6" /><circle cx="17" cy="17" r="2" /></g></symbol>
       <symbol id="i-dot" viewBox="0 0 256 256"><circle cx="128" cy="128" r="56" /></symbol>
     </svg>
@@ -127,34 +128,36 @@
             <div id="trip-answer" aria-live="polite" tabindex="-1" hidden></div>
             <form id="trip-ask" tabindex="-1">
               <div class="legs">
-                <div>
+                <div class="leg">
                   <label for="trip-from">Desde</label>
-                  <div class="field">
-                    <input id="trip-from" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
-                    <button id="trip-here" type="button" aria-label="Salir de la localidad más cercana" title="Salir de la localidad más cercana"><svg aria-hidden="true"><use href="#i-here" /></svg></button>
-                  </div>
-                  <ul id="trip-from-found" class="rows"></ul>
+                  <input id="trip-from" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
+                  <button id="trip-here" class="bare" type="button" aria-label="Salir de la localidad más cercana" title="Salir de la localidad más cercana"><svg aria-hidden="true"><use href="#i-here" /></svg></button>
                 </div>
-                <div>
+                <ul id="trip-from-found" class="rows"></ul>
+                <div class="leg">
                   <label for="trip-to">Hasta</label>
                   <input id="trip-to" type="search" autocomplete="off" autocapitalize="words" spellcheck="false" enterkeyhint="next" />
-                  <ul id="trip-to-found" class="rows"></ul>
                 </div>
+                <ul id="trip-to-found" class="rows"></ul>
               </div>
-              <fieldset class="when">
-                <legend>Hora de salida</legend>
-                <label><input type="radio" name="when" checked />Salgo ahora</label>
-                <label><input id="trip-later" type="radio" name="when" />A otra hora</label>
-              </fieldset>
+              <div class="set">
+                <span aria-hidden="true">Salida</span>
+                <fieldset>
+                  <legend>Hora de salida</legend>
+                  <label><input type="radio" name="when" checked />Ahora</label>
+                  <label><input id="trip-later" type="radio" name="when" />Otra hora</label>
+                </fieldset>
+              </div>
               <input id="trip-time" type="time" aria-label="Hora de salida" />
-              <fieldset class="when speed">
-                <legend>Velocidad en ruta, en km/h (opcional)</legend>
-                <span aria-hidden="true">En ruta a</span>
-                <label><input type="radio" name="speed" value="80" />80</label>
-                <label><input type="radio" name="speed" value="90" />90</label>
-                <label><input type="radio" name="speed" value="110" />110</label>
-                <span aria-hidden="true">km/h</span>
-              </fieldset>
+              <div class="set">
+                <span aria-hidden="true">Velocidad<small>promedio, km/h</small></span>
+                <fieldset>
+                  <legend>Velocidad promedio, en km/h (opcional)</legend>
+                  <label><input type="radio" name="speed" value="80" />80</label>
+                  <label><input type="radio" name="speed" value="90" />90</label>
+                  <label><input type="radio" name="speed" value="100" />100</label>
+                </fieldset>
+              </div>
               <button id="trip-go" class="primary" type="submit">Ver la ruta</button>
               <p class="credits" role="status"><svg aria-hidden="true"><use href="#i-warning" /></svg><span id="trip-help"></span></p>
             </form>
@@ -290,7 +293,7 @@
               <li><svg class="rings" viewBox="0 0 40 24" aria-hidden="true"><circle cx="10" cy="12" r="6" /><circle cx="28" cy="12" r="10" /></svg><span><b>Círculos.</b> Dónde estaría ese punto a los 30 y a los 60 minutos de la imagen. En cinco noches de prueba, 8 de cada 10 puntos que se pudieron seguir cayeron dentro, pero a los 60 minutos 2 de cada 3 ya no se pudieron seguir. La celda ocupa más que el círculo.</span></li>
               <li><svg class="port risk-key" aria-hidden="true"><use href="#i-warning" /></svg><span><b>Triángulo.</b> Una zona con alerta por tormentas del SMN, vigente o para las próximas 24 horas, con su color: amarilla, naranja o roja. Al tocarlo se ven su horario, sus peligros y su contorno. De lejos no entran todos.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-pin" /></svg><span><b>Marca.</b> La localidad elegida en "Mi ciudad", la ubicación de este equipo o el auto que se sigue.</span></li>
-              <li><svg class="port" aria-hidden="true"><use href="#i-car" /></svg><span><b>Línea de la ruta.</b> En rojo, donde hay riesgo de cruzarse con una tormenta. Llena, hasta donde se puede ver. Punteada, lo que queda más adelante y todavía no se sabe.</span></li>
+              <li><svg class="port" aria-hidden="true"><use href="#i-car" /></svg><span><b>Línea de la ruta.</b> En rojo, donde hay riesgo de cruzarse con una tormenta. Llena, hasta donde se puede ver. Punteada, lo que queda más adelante y todavía no se sabe. Al lado, la hora de pasar por ahí.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-plane" /></svg><span><b>Avión.</b> Un aeropuerto debajo de una celda o a 30 km o menos de su borde. Los aeropuertos aparecen al acercar el mapa, y siempre están en la lista. Al tocarlo se lee su reporte y su pronóstico.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-storm" /></svg><span><b>Nube con rayo.</b> Un aeropuerto que espera tormentas en las próximas 12 horas, aunque todavía no haya ninguna.</span></li>
               <li><svg class="port" aria-hidden="true"><use href="#i-fog" /></svg><span><b>Nube con rayas.</b> Un aeropuerto de cualquier parte del país que reportó niebla, neblina o menos de 5 km de visibilidad en la última hora y media.</span></li>
@@ -346,7 +349,7 @@
                 <dt>Aviso en mi ubicación</dt>
                 <dd>Con la ubicación activada, Yunque avisa en rojo si hay rayos a 15 km o menos, si una tormenta va hacia ahí y llegaría hasta 40 minutos después de la imagen, o si el SMN da un aviso a muy corto plazo para ese lugar. En naranja, si llegaría más tarde, hasta 60 minutos después. La imagen llega entre 12 y 22 minutos tarde, así que el aviso se adelanta media hora como mucho. Que no avise no quiere decir que no haya peligro. La ubicación no sale de este equipo ni se guarda.</dd>
                 <dt>Mi ruta</dt>
-                <dd>Yunque calcula dónde estaría el auto cada dos minutos y cuenta los rayos que a esa hora estarían a menos de 20 km, con la misma regla de "Mi ciudad". Con 6 o más, hay riesgo de tormenta. Con menos, podrían llegar rayos, y no hay aviso. Solo se puede ver hasta una hora después de la imagen: unos 40 minutos de viaje. Más allá muestra las alertas del SMN que rigen a la hora de pasar por cada lugar. En la línea del viaje, lo lleno es lo que se puede ver, y lo punteado, lo que todavía no: no quiere decir que esté libre. Lo rojo es una tormenta con rayos, y la barra de abajo, una alerta del SMN. Se probó con 39.240 viajes inventados en ocho noches de 2026. Cuando avisó de una tormenta más adelante, hubo rayos cerca del auto 8 de cada 10 veces. Cuando no vio nada, los hubo 3 de cada 100. De los cruces que todavía no habían empezado anticipó cerca de la mitad. El tiempo de viaje es sin paradas ni tránsito. Si se elige una velocidad, vale para la ruta y no para las ciudades. El origen y el destino se envían al servicio que calcula el recorrido, y el viaje no se guarda.</dd>
+                <dd>Yunque calcula dónde estaría el auto cada dos minutos y cuenta los rayos que a esa hora estarían a menos de 20 km, con la misma regla de "Mi ciudad". Con 6 o más, hay riesgo de tormenta. Con menos, podrían llegar rayos, y no hay aviso. Solo se puede ver hasta una hora después de la imagen: unos 40 minutos de viaje. Más allá muestra las alertas del SMN que rigen a la hora de pasar por cada lugar. En la línea del viaje, lo lleno es lo que se puede ver, y lo punteado, lo que todavía no: no quiere decir que esté libre. Lo rojo es una tormenta con rayos, y las horas dicen cuándo pasaría el auto por ahí. Se probó con 39.240 viajes inventados en ocho noches de 2026. Cuando avisó de una tormenta más adelante, hubo rayos cerca del auto 8 de cada 10 veces. Cuando no vio nada, los hubo 3 de cada 100. De los cruces que todavía no habían empezado anticipó cerca de la mitad. El tiempo de viaje es sin paradas ni tránsito. Si se elige una velocidad, es el promedio de todo el viaje, con las ciudades incluidas. El origen y el destino se envían al servicio que calcula el recorrido, y el viaje no se guarda.</dd>
                 <dt>Seguir con GPS</dt>
                 <dd>Con el GPS, Yunque pone el auto en el punto más cercano del camino y rehace los horarios cada kilómetro o cada minuto, con el ritmo que lleva el auto en la ruta. Si el auto lleva 3 minutos en el mismo lugar, además avisa de lo que viene hacia ahí, como en "Mi ciudad". Avisa en rojo si hay una tormenta con rayos en ese tramo o si el auto la encontraría hasta 40 minutos después de la imagen, y en naranja si sería más tarde. Se probó con 5.600 viajes inventados en las mismas ocho noches, todas con tormentas. Hubo un aviso cada 3 o 4 horas de viaje, y después de casi 9 de cada 10 cayeron rayos cerca del auto dentro de la hora. De los cruces, 6 de cada 10 empezaron con un aviso ya dado, y 5 de cada 10 con uno de 10 minutos antes o más. Que no avise no quiere decir que no haya peligro. Hace falta tener Yunque abierto en la pantalla y conexión: sin señal de GPS sigue con el último ritmo del auto, y sin datos nuevos lo dice. La posición no se envía ni se guarda. Los servidores del mapa solo saben qué zona se está mirando.</dd>
               </dl>

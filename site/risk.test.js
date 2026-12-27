@@ -60,6 +60,8 @@ test('only the dangers that the SMN names, in few words', () => {
   assert.equal(hazardsOf('granizo de diversos tamaños, ráfagas que pueden superar los 100 km/h'), 'granizo y ráfagas de más de 100 km/h')
   assert.equal(hazardsOf('TORMENTAS FUERTES CON RAFAGAS Y CAIDA DE GRANIZO - AVISO NARANJA'), 'granizo y ráfagas')
   assert.equal(hazardsOf('Tormentas aisladas.'), '')
+  // Of several texts, the strongest wind.
+  assert.equal(hazardsOf('ráfagas de hasta 90 km/h. ráfagas que pueden superar los 100 km/h. ráfagas de hasta 100 km/h'), 'ráfagas de más de 100 km/h')
 })
 
 test('the mark of an area is inside it, even when its centre is not', () => {

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { destination } from './geo.js'
-import { alertsOnWay, atPace, atSpeed, canFollow, departureOf, hasArrived, lengthOf, lineOfTime, offOf, paceOf, placeOn, pointsOf, roadBetween, stayOf, stormsOnWay, stretchOf, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, alertsToTell, atPace, canFollow, departureOf, hasArrived, hoursOf, lengthOf, offOf, paceAt, paceOf, placeOn, pointsOf, roadBetween, signsOf, stayOf, stormsOnWay, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
 
 const IMAGE = '2026-12-23T20:00:00Z'
 const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
@@ -90,25 +90,51 @@ test('without data of now it says so instead of an answer', () => {
   assert.equal(stormsOnWay(sky([]), pointsOf(route, NOW - 9 * 3600 * 1000), NOW).kind, 'over')
 })
 
-test('the line of time tells what can be seen, what cannot yet and where the dangers are', () => {
-  const round = (value) => Math.round(value * 100) / 100
-  const lineAt = (now, departs, cells = []) => {
-    const trip = pointsOf(route, departs)
-    const onWay = [{ alert: { level: 'orange' }, from: { at: departs + 120 * MIN }, to: { at: departs + 180 * MIN } }]
-    return lineOfTime(stormsOnWay(sky(cells), trip, now), onWay, trip, now)
+/** What is written over the road of a trip: { kind, text } and, rounded, its kilometre. */
+const signsAt = (departs, now, cells = [], { followed = false, few = [] } = {}) => {
+  const trip = pointsOf(route, departs)
+  const seen = sky(cells)
+  const storms = stormsOnWay({ ...seen, lightning: [...seen.lightning, ...few] }, trip, now)
+  return signsOf(storms, trip, now, followed).map(({ kind, text, lon }) => [kind, text, Math.round((lon + 64) * 94.3)])
+}
+
+test('over the road go the hours of the trip, of its storms and of what can be seen', () => {
+  const [storm, limit, ...ends] = signsAt(NOW, NOW, [cell(place(40))])
+  assert.equal(storm[0], 'storm')
+  assert.match(storm[1], /^17:\d\d$/)
+  assert.ok(storm[2] > 10 && storm[2] < 40, `${storm[2]}`)
+  assert.deepEqual([limit[0], limit[1]], ['limit', '18:00 no se sabe'])
+  assert.ok(Math.abs(limit[2] - 75) < 5, `${limit[2]}`) // 45 minutes of road
+  assert.deepEqual(ends.map(([kind, text]) => [kind, text]), [['end', '17:15'], ['end', '21:15']])
+  // Little lightning is told apart from a storm.
+  const few = [flashesAt(place(50), 1)]
+  assert.deepEqual(signsAt(NOW, NOW, [], { few }).map(([kind]) => kind), ['may', 'limit', 'end', 'end'])
+  // With a storm too it stays in the list, as in the title.
+  assert.deepEqual(signsAt(NOW, NOW, [cell(place(-10))], { few }).map(([kind]) => kind), ['storm', 'limit', 'end'])
+})
+
+test('no hour is written over another one of the same place, nor over the car', () => {
+  const kinds = (...asked) => signsAt(...asked).map(([kind]) => kind)
+  // A storm that lasts until the end of what can be seen tells by itself that nobody knows more.
+  assert.deepEqual(kinds(NOW, NOW, [cell(place(75))]), ['storm', 'end', 'end'])
+  // In the town to leave from there is one already, and the hour is the same.
+  assert.deepEqual(kinds(NOW, NOW, [cell(place(5))]), ['storm', 'limit', 'end'])
+  // The car is where it is, and what it already meets is in the panel.
+  assert.deepEqual(kinds(NOW, NOW, [cell(place(5))], { followed: true }), ['limit', 'end'])
+  assert.deepEqual(kinds(NOW, NOW, [cell(place(40))], { followed: true }), ['storm', 'limit', 'end'])
+  assert.deepEqual(kinds(NOW, NOW, [], { followed: true }), ['limit', 'end'])
+  // All of it can be seen, or nothing.
+  assert.deepEqual(kinds(NOW - 220 * MIN, NOW), ['end', 'end'])
+  assert.deepEqual(kinds(NOW + 3 * 60 * MIN, NOW), ['end', 'end'])
+})
+
+test('each hour knows how the road goes there, to be written beside it', () => {
+  const leanOf = (bearing) => {
+    const line = Array.from({ length: 41 }, (_, i) => destination(-32, -64, bearing, i * 10))
+    const trip = pointsOf({ ...route, geometry: { coordinates: line } }, NOW)
+    return new Set(signsOf(stormsOnWay(sky([]), trip, NOW), trip, NOW, false).map(({ lean }) => lean))
   }
-  // Four hours of trip. The image lets see until 45 minutes from now.
-  const before = lineAt(NOW, NOW, [cell(place(50))])
-  assert.deepEqual([before.here, round(before.seen)], [0, 0.19])
-  const [[from, to], ...more] = before.storms
-  assert.ok(from > 0 && from < to && to <= before.seen && !more.length)
-  assert.deepEqual(before.alerts, [{ level: 'orange', part: [0.5, 0.75] }])
-  // An hour after leaving: a quarter is behind.
-  const later = lineAt(NOW, NOW - 60 * MIN)
-  assert.deepEqual([later.here, round(later.seen)], [0.25, 0.44])
-  // Nothing is told as seen when nobody can say, nor beyond the end when all of it is.
-  assert.equal(lineAt(NOW, NOW + 3 * 60 * MIN).seen, 0)
-  assert.equal(lineAt(NOW, NOW - 220 * MIN).seen, 1)
+  for (const [bearing, lean] of [[90, 0], [270, 0], [45, 1], [225, 1], [0, 2], [180, 2], [135, 3], [315, 3]]) assert.deepEqual([...leanOf(bearing)], [lean], `${bearing}`)
 })
 
 test('an alert counts only if it is in force when the car goes through', () => {
@@ -129,6 +155,19 @@ test('the same alert of two neighbouring areas is told once, and another one apa
   // Of two areas with other hours, those that cover both.
   const [both] = alertsOnWay({ alerts: [{ ...alert(100, 199), to_utc: '2026-12-23T23:00:00Z' }, { ...alert(200, 300), from_utc: '2026-12-23T21:00:00Z' }] }, points, NOW)
   assert.deepEqual([both.alert.from_utc, both.alert.to_utc], ['2026-12-23T20:00:00Z', '2026-12-24T03:00:00Z'])
+})
+
+test('the alerts of one colour are told in one line, from where the first one begins', () => {
+  const area = (a, b) => { const [w, e] = [place(a).lon, place(b).lon]; return [[[w, -33], [e, -33], [e, -31], [w, -31], [w, -33]]] }
+  const alert = (a, b, more) => ({ short: false, level: 'orange', from_utc: '2026-12-23T20:00:00Z', to_utc: '2026-12-24T03:00:00Z', text: 'Habrá granizo.', areas: area(a, b), sources: [`${a}`], ...more })
+  const told = (...alerts) => alertsToTell(alertsOnWay({ alerts }, points, NOW)).map(({ alert: { short, level, to_utc: to, text }, from }) => [short ? 'notice' : level, Math.round(from.km / 10), to.slice(11, 13), text])
+  const both = 'Habrá granizo. Habrá ráfagas.'
+  assert.deepEqual(told(alert(200, 300, { text: 'Habrá ráfagas.' }), alert(20, 60), alert(100, 199, { level: 'yellow' })), [['orange', 2, '03', both], ['yellow', 10, '03', 'Habrá granizo.']])
+  // Until the last of them ends, and apart if there is a time between them without any.
+  assert.equal(told(alert(20, 60, { to_utc: '2026-12-23T22:00:00Z' }), alert(200, 300, { from_utc: '2026-12-23T22:00:00Z', text: 'Habrá ráfagas.' }))[0][2], '03')
+  assert.equal(told(alert(20, 60, { to_utc: '2026-12-23T21:00:00Z' }), alert(200, 300, { from_utc: '2026-12-23T22:00:00Z' })).length, 2)
+  // A notice for the next hours is not an alert of its colour.
+  assert.equal(told(alert(20, 60), alert(20, 60, { short: true })).length, 2)
 })
 
 test('the time of departure is the nearest one, so a trip that already started counts', () => {
@@ -160,9 +199,9 @@ test('a trip that is too early to tell does not sound like a storm', () => {
 test('a danger that reaches the end of what can be seen has no last hour', () => {
   // The car is at km 75 at 18:00, when the estimate ends, still close to this storm.
   const [stretch] = stormsOnWay(sky([cell(place(75))]), points, NOW).stretches
-  assert.match(stretchOf(stretch, NOW).join(', '), /^Desde las 17:\d\d, desde el km \d+$/)
-  assert.equal(stretchOf({ ...stretch, from: points[0] }, NOW)[0], 'Desde ahora')
-  assert.match(stretchOf(stretch, NOW, 0)[0], /^En unos \d+ min$/)
+  assert.match(hoursOf(stretch, NOW), /^Desde las 17:\d\d$/)
+  assert.equal(hoursOf({ ...stretch, from: points[0] }, NOW), 'Desde ahora')
+  assert.match(hoursOf(stretch, NOW, true), /^En unos \d+ min$/)
   const { text } = tripAlarmsOf(stormsOnWay(sky([cell(place(75))]), points, NOW), [], NOW, 0)[0]
   assert.match(text, /^No se sabe cuándo se saldría de ese tramo\./)
   assert.doesNotMatch(text, /\d\d:\d\d/)
@@ -170,7 +209,7 @@ test('a danger that reaches the end of what can be seen has no last hour', () =>
   assert.match(tripAlarmsOf(stormsOnWay(sky([cell(place(30))]), points, NOW), [], NOW, 0)[0].text, /^Se saldría de ese tramo cerca de las 17:\d\d\./)
   const short = pointsOf({ ...route, geometry: { coordinates: road.slice(0, 5) }, duration: 4 * 360, legs: [{ annotation: { duration: Array(4).fill(360) } }] }, NOW)
   const [last] = stormsOnWay(sky([cell(place(40))]), short, NOW).stretches
-  assert.match(stretchOf(last, NOW)[0], /^De 17:\d\d a 17:39$/)
+  assert.match(hoursOf(last, NOW), /^17:\d\d a 17:39$/)
 })
 
 test('a car is followed from shortly before it leaves until the trip ends', () => {
@@ -186,30 +225,35 @@ test('the part of the road between two places follows every bend', () => {
   assert.deepEqual(part[1], bends.geometry.coordinates[1])
 })
 
-test('the chosen speed is for the open road, and a city takes what it takes', () => {
+test('the chosen speed is the average of the whole trip, cities included', () => {
   // 10 km of streets at 30 km/h, 390 of road at 100, and a minute of lights and turns, which is only in the total.
   const seconds = [1200, ...Array(39).fill(360)]
   const mixed = { ...route, duration: 1200 + 39 * 360 + 60, legs: [{ annotation: { duration: seconds } }] }
-  for (const kmh of [80, 90, 110]) {
-    const chosen = atSpeed(mixed, kmh)
-    near(chosen.duration, 1200 + (390 / kmh) * 3600 + 60, 5)
-    near(pointsOf(chosen, NOW).find(({ at }) => at === NOW + 20 * MIN).km, 10, 0.2)
+  for (const kmh of [80, 90, 100]) {
+    const chosen = atPace(mixed, paceAt(mixed, kmh))
+    near(chosen.duration, (400 / kmh) * 3600, 1)
+    // The streets go on being slower than the road, in the same share.
+    near(pointsOf(chosen, NOW).find(({ at }) => at >= NOW + 1200 * 1000 * (chosen.duration / mixed.duration)).km, 10, 4)
   }
-  assert.equal(mixed.legs[0].annotation.duration, seconds)
-  assert.equal(mixed.duration, 1200 + 39 * 360 + 60)
+  assert.equal(atPace(mixed, paceAt(mixed, 0)).duration, mixed.duration) // none is chosen
 })
 
-test('the length tells the chosen speed, if there is one', () => {
-  assert.equal(lengthOf(atSpeed(route, 80)), '400 km a 80 km/h en ruta, unas 5 h sin paradas')
-  assert.equal(lengthOf(route), '400 km, unas 4 h sin paradas')
+test('a followed car begins with the chosen average, and its own pace takes over', () => {
+  const chosen = paceAt(route, 80)
+  const next = { ...place(51), at: NOW, error: 0.02, off: 0, elapsed: 30 * MIN }
+  assert.equal(paceOf(null, next, chosen), chosen)
+  const { pace } = driven(100, 60, { chosen })
+  near(pace, 1, 0.06)
 })
 
-test('a danger tells its hours and its kilometres, and the trip its length', () => {
+test('a danger tells its hours, and the trip its length and its average', () => {
   const [stretch] = stormsOnWay(sky([cell(place(30))]), points, NOW).stretches
-  assert.match(stretchOf(stretch, NOW).join(' '), /^De 17:\d\d a 17:\d\d km \d+ a \d+$/)
-  assert.match(stretchOf({ ...stretch, from: points[0] }, NOW)[0], /^Desde ahora hasta las/)
-  assert.equal(lengthOf({ duration: 15130, distance: 404642 }), '405 km, unas 4 h 10 min sin paradas')
-  assert.equal(lengthOf({ duration: 1500, distance: 1204642 }), '1.205 km, unos 25 min sin paradas')
+  assert.match(hoursOf(stretch, NOW), /^17:\d\d a 17:\d\d$/)
+  assert.match(hoursOf({ ...stretch, from: points[0] }, NOW), /^Desde ahora hasta las/)
+  // One place alone: never "17:15 a 17:15".
+  for (const one of [points[0], points[9]]) assert.match(hoursOf({ from: one, to: one }, NOW), /^Cerca de las 17:\d\d$/)
+  assert.equal(lengthOf({ duration: 15130, distance: 404642 }), '405 km, unas 4\u00a0h\u00a010\u00a0min')
+  assert.equal(lengthOf({ duration: 1500, distance: 1204642, kmh: 79 }), '1.205 km a 79 km/h de promedio, unos 25\u00a0min')
 })
 
 test('how often the answer was right goes only with the answers that look ahead', () => {
@@ -246,11 +290,11 @@ test('a car far from the road is told, and from too far nothing is said of the r
   assert.equal(stormsOnWay(sky([cell(place(5))]), points, NOW, 12).kind, 'meet')
 })
 
-test('on the way, a danger tells how long and how far it is, and does not pretend to be exact', () => {
+test('on the way, a danger tells how long it takes, and does not pretend to be exact', () => {
   const [stretch] = stormsOnWay(sky([cell(place(40))]), points, NOW).stretches
-  assert.match(stretchOf(stretch, NOW, 0).join(' '), /^En unos (10|15) min, hasta las 17:\d\d a unos (15|20) km$/)
-  assert.match(stretchOf({ ...stretch, from: points[0] }, NOW, 0).join(' '), /^Desde ahora hasta las 17:\d\d \d+ km más$/)
-  assert.equal(stretchOf({ from: points[90], to: points[105] }, NOW, 20).join(' '), 'De 20:15 a 20:45 a unos 280 km') // hours, not 180 minutes
+  assert.match(hoursOf(stretch, NOW, true), /^En unos (10|15) min$/)
+  assert.match(hoursOf({ ...stretch, from: points[0] }, NOW, true), /^Desde ahora hasta las 17:\d\d$/)
+  assert.equal(hoursOf({ from: points[90], to: points[105] }, NOW, true), '20:15 a 20:45') // hours, not 180 minutes
 })
 
 test('the alarm of a trip gets louder as the storm gets closer', () => {
@@ -304,11 +348,11 @@ test('a car stands until it leaves its circle, which an imprecise place widens',
 })
 
 /** A car on the road of 100 km/h, told each km from km 50: { car, pace }, how long it takes against the road. `more` changes each place. */
-function driven(kmh, kms, { more = () => ({}) } = {}) {
+function driven(kmh, kms, { more = () => ({}), chosen } = {}) {
   const car = Array.from({ length: kms + 1 }, (_, i) => i).reduce((before, i) => {
     const where = place(50 + i)
     const next = { ...where, at: NOW + (i / kmh) * 60 * MIN, error: 0.02, off: 0, elapsed: placeOn(route, where).elapsed, ...more(i) }
-    return { ...next, pace: paceOf(before, next) }
+    return { ...next, pace: paceOf(before, next, chosen) }
   }, null)
   return { car, pace: car.pace.own / car.pace.road }
 }

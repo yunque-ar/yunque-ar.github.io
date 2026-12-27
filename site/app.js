@@ -12,6 +12,8 @@ const SEE_CLOUDS = 'Ver dónde está cubierto'
 const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse, deshacerse o irse al mar.'
 const ASK_TOWN = 'Mi ciudad o mi ruta'
 const TRIP_ZOOM = 9
+const STORM_RED = '#d3261c' // with white over it; the red of the alerts is too light for that
+const HOUR_PX = 96 // room beside a road for its hours
 const FIX_MAP = 'https://www.openstreetmap.org/fixthemap'
 const NO_AIRPORTS = 'No se pudieron leer los reportes de los aeropuertos.'
 const REFRESH_MS = 2 * 60 * 1000
@@ -421,8 +423,8 @@ function closeCard() {
   fromList = false
 }
 
-/** Moves the map to some places, in the part of it that the card leaves free. */
-function goTo(points, maxZoom, options = {}) {
+/** Moves the map to some places, in the part of it that the card leaves free. `hours`: they are a road, with its hours beside it. */
+function goTo(points, maxZoom, { hours = false, ...options } = {}) {
   if (!ready) return
   const { offsetWidth: width, offsetTop: top, offsetLeft: left } = $('card')
   const { clientWidth, clientHeight } = map.getContainer()
@@ -438,8 +440,14 @@ function goTo(points, maxZoom, options = {}) {
   const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
     // A tall card never takes all the height: without room left, the map would not move at all.
     bottom: low ? clientHeight - panel.offsetTop + 8 : beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside, beside ? left + width : 0) + 32 }
-  const [lons, lats] = [0, 1].map((i) => points.map((point) => point[i]))
-  map.fitBounds([[Math.min(...lons), Math.min(...lats)], [Math.max(...lons), Math.max(...lats)]], { padding, maxZoom, ...options })
+  const [[west, east], [south, north]] = [0, 1].map((i) => points.map((point) => point[i])).map((all) => [Math.min(...all), Math.max(...all)])
+  if (hours) {
+    // They hang to the side of a road that goes north or south, and over or under the others: see SIDES in mapstyle.js.
+    const isTall = north - south > (east - west) * Math.cos((south * Math.PI) / 180)
+    padding.right += isTall ? HOUR_PX : HOUR_PX / 3
+    padding.bottom += HOUR_PX / 4
+  }
+  map.fitBounds([[west, south], [east, north]], { padding, maxZoom, ...options })
 }
 
 /** A phone opens on the storms that matter most, with their arrows long enough to be read. Once, and never against the person. */
@@ -761,13 +769,13 @@ const trip = tripPanel({
     }
     carMark.setLngLat(place)
   },
-  lead: (points) => led && goTo(points, TRIP_ZOOM),
+  lead: (points) => led && goTo(points, TRIP_ZOOM, { hours: true }),
   go(points, lead = false) {
     if (!$('card').hidden) closeCard()
     toLatest()
     $('town').lastElementChild.scrollTop = 0
     if (PHONE.matches && !$('trip-answer').hidden && $('trip-answer').contains(document.activeElement)) $('town').open = false
-    goTo(points, TRIP_ZOOM)
+    goTo(points, TRIP_ZOOM, { hours: true })
     led = lead
   },
   show() {
@@ -1014,6 +1022,20 @@ const triangle = (colour) => picture(60, (context, size) => {
   context.fill(sign)
 })
 
+const tag = (face, edge) => picture(40, (context, size) => {
+  context.fillStyle = face
+  context.strokeStyle = edge
+  context.roundRect(2, 2, size - 4, size - 4, 14)
+  context.fill()
+  context.stroke()
+})
+
+const bolt = (ink) => picture(28, (context, size) => {
+  context.fillStyle = ink
+  context.scale(size / 256, size / 256)
+  context.fill(new Path2D(document.querySelector('#i-bolt path').getAttribute('d')))
+})
+
 const pictures = {
   'arrow-head': () => picture(36, (context, size) => {
     context.moveTo(size / 2, 3)
@@ -1038,7 +1060,14 @@ const pictures = {
   storm: () => badge('storm', 52, THEMES[theme].halo, THEMES[theme].label),
   ...Object.fromEntries(Object.entries(RISK).map(([level, colour]) => [`risk-${level}`, () => triangle(colour)])),
   room: () => picture(28, () => {}), // invisible: keeps the names away from the cells
+  // Under the hours of a trip, as wide as each text.
+  tag: () => tag(THEMES[theme].halo, THEMES[theme].state),
+  'tag-storm': () => tag(STORM_RED, '#ffffff'),
+  'bolt-storm': () => bolt('#ffffff'),
+  'bolt-may': () => bolt(THEMES[theme].label),
 }
+/** What grows of a picture that goes under a text: its middle, never its corners. */
+const STRETCH = { stretchX: [[18, 22]], stretchY: [[18, 22]] }
 
 function setTheme(next) {
   theme = next
@@ -1215,7 +1244,7 @@ function start() {
     drawNotice()
   })
   map.once('style.load', () => {
-    for (const [name, draw] of Object.entries(pictures)) map.addImage(name, draw(), { pixelRatio: 2 })
+    for (const [name, draw] of Object.entries(pictures)) map.addImage(name, draw(), { pixelRatio: 2, ...(name.startsWith('tag') && STRETCH) })
     ready = true
     setTheme(theme) // the choice may have changed while the map was loading
     if (data) drawFrame()

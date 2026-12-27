@@ -263,9 +263,10 @@ the server of [FOSSGIS](https://fossgis.de/arbeitsgruppen/osm-server/nutzungsbed
 OpenStreetMap: one question each time that the person asks for a route, never by itself. It gets the two towns. The place
 of the device is not sent: the page only proposes the nearest town.
 
-The person may choose the speed on the road, 80, 90 or 110 km/h (`atSpeed`). The pieces that OSRM drives at 60 km/h or more take
-it, and the rest, mostly streets, keep the time of OSRM. None is chosen beforehand: OSRM drives the open part of the three roads
-below at some 86 km/h, but the motorway from Córdoba to Rosario at 104, and 90 there would arrive 35 minutes later than OSRM.
+The person may choose the average speed of the trip, 80, 90 or 100 km/h (`paceAt`): the kilometres over it are the hours of the
+whole way, streets included, and each piece keeps its share of them. None is chosen beforehand, and then the hours are those of
+OSRM: 77 to 83 km/h on the three roads below, and 96 on the motorway from Córdoba to Rosario. An average of 110 is not offered:
+OSRM gives it to none of them.
 
 The car is placed on the road every two minutes, and the lightning of the latest image goes on along its course, with the
 rule of "Does it come to my town?": what would be within 20 km of the car is counted, each flash once for every 10 minutes
@@ -275,14 +276,16 @@ after the image, which leaves some 40 for the person. A stretch that reaches tha
 the storm may well go on. The alerts of the SMN count only where they are in force when the car goes through, and are told
 with their own hours, not those of the car.
 
-The answer is also drawn as a line of time (`lineOfTime`), with the signs of the line on the map: solid as far as the page can
-see, dashed from there on, red where a storm is met, and a bar under it for each alert. On a phone it goes at the foot, so that
-the road stays in view. "Más datos" holds the trip hour by hour, what each alert names and how often the answer was right.
-What nobody knows, as alerts that could not be read, is never folded.
+The road on the map is solid as far as the page can see, dashed from there on, and red where a storm is met. Beside it go the hours
+(`signsOf`): when the car leaves and arrives, when it meets the storm, and from when on nobody knows. They are a layer of the map
+and not of the page, so that the names of the towns make room for them, and one that has no room is left out: the list has them
+all. Each one looks for the sides of the road, never the road itself. On a phone the answer goes at the foot, so that the road
+stays in view. "Más datos" holds the trip hour by hour, with one line for each colour of alert (`alertsToTell`), what it names and
+how often the answer was right. What nobody knows, as alerts that could not be read, is never folded.
 The answer is a title and one line, and each thing is told once: that these are estimates is in the header of the page, and the
 credit of the road, with its link to report an error, stays in view because the terms of FOSSGIS ask for both.
 
-"Cambiar" goes back to the form with the two towns written, and "Finalizar" leaves it empty. A trip is also one step of the
+The pencil goes back to the form with the two towns written, and "Finalizar" leaves it empty. A trip is also one step of the
 history of the browser, so the way back of the phone goes from the trip to its form, and only from there out of Yunque. With the
 GPS on, "Finalizar" and the way back ask "¿Finalizar?" for 5 seconds and act the second time, as the page would no longer warn.
 
@@ -321,19 +324,19 @@ A place with an error of more than 5 km is not used, and the trip only ends with
 The page has to be open on the screen, which it keeps on.
 
 The hours of what is left follow the pace of the car (`paceOf`): what it took for the last half hour of road against the time
-of OSRM, or the one of the chosen speed. Only open road counts: a stop, a city, 5 minutes without a place or an error of more than 100 m change
-nothing. A stop of less than half a minute counts as slow driving: 1 km of error 40 minutes later, 5 if the car has just begun
-to be followed. Before that the hours are those of OSRM or of the chosen speed.
+of OSRM. It begins with the chosen average, if there is one. Only open road counts: a stop, a city, 5 minutes without a place
+or an error of more than 100 m change nothing. A stop of less than half a minute counts as slow driving: 1 km of error 40 minutes later, 5 if the car has just begun
+to be followed. Before that the hours are those of OSRM or of the chosen average.
 
 Tried with invented drivers on three real roads (Córdoba to La Rioja, Córdoba to Paraná, Bahía Blanca to Neuquén; 1,388 km).
 Mean error, in km, of where the car will be 40 minutes later:
 
-| Driver | Chosen speed | Without the pace of the car | With it |
+| Driver | Chosen average | Without the pace of the car | With it |
 |---|---|---|---|
 | 110 km/h on the open road, the cities as OSRM | none | 13.9 | 4.1 |
-| The same | 110 | 0.5 | 1.7 |
+| The same | 100 | 2.9 | 3.2 |
 | A truck at 70 km/h, the cities 1.5 times as slow | none | 10.4 | 2.4 |
-| The same | 80 | 7.1 | 1.4 |
+| The same | 80 | 10.8 | 2.4 |
 | 100 km/h, the cities twice as slow | none | 5.2 | 5.2 |
 | As OSRM | none | 0.4 | 0.9 |
 
@@ -480,7 +483,7 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 Images: NOAA GOES-19, from the [NOAA Open Data Dissemination bucket](https://registry.opendata.aws/noaa-goes/).
 Tropopause and coast: [GFS](https://registry.opendata.aws/noaa-gfs-bdp-pds/) (NOAA).
 Base map: OpenFreeMap, OpenMapTiles, OpenStreetMap. Relief: [Mapterhorn](https://mapterhorn.com/attribution).
-Alerts: [Servicio Meteorológico Nacional](https://www.smn.gob.ar/) (CC BY 4.0; only those of storms, summarised). Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0; filtered and rounded). Map library: MapLibre GL JS (BSD-3-Clause). Typeface: B612 (OFL-1.1). Icons: Phosphor (MIT), and the car of Lucide (ISC). Licences in `site/vendor/`.
+Alerts: [Servicio Meteorológico Nacional](https://www.smn.gob.ar/) (CC BY 4.0; only those of storms, summarised). Cities: [GeoNames](https://www.geonames.org/) (CC BY 4.0; filtered and rounded). Map library: MapLibre GL JS (BSD-3-Clause). Typeface: B612 (OFL-1.1). Icons: Phosphor (MIT), and the car and the pencil of Lucide (ISC). Licences in `site/vendor/`.
 
 ## Contact
 

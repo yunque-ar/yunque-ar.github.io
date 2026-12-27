@@ -132,6 +132,23 @@ test('what cannot be seen yet of a trip is told from the rest, and its dangers g
   }
 })
 
+test('the hours of a trip push the names of the towns away, leave the alerts in view and never go on the road', () => {
+  for (const theme of Object.keys(THEMES)) {
+    const ids = mapStyle(theme).layers.map(({ id }) => id)
+    assert.ok(ids.indexOf('trip-hour') > ids.indexOf('city') && ids.indexOf('trip-hour') < ids.indexOf('risk'))
+    const { layout } = layer(theme, 'trip-hour')
+    assert.ok(!layout['text-allow-overlap'] && !layout['icon-allow-overlap'])
+    // For each lean of the road, see leanOf in trip.js, the sides that it takes. An anchor is the side of the text that touches the place.
+    const onRoad = [['left', 'right'], ['bottom-left', 'top-right'], ['top', 'bottom'], ['bottom-right', 'top-left']]
+    const places = layout['text-variable-anchor-offset'].filter((part) => part[0] === 'literal').map(([, list]) => list.filter((one) => typeof one === 'string'))
+    assert.equal(places.length, 4)
+    places.forEach((list, lean) => {
+      assert.equal(new Set(list).size, 6)
+      for (const side of onRoad[lean]) assert.ok(!list.includes(side), `${lean} ${side}`)
+    })
+  }
+})
+
 test('the view of the clouds has the same layers and hides only what talks about storms', () => {
   for (const theme of Object.keys(THEMES)) {
     const [storms, clouds] = [mapStyle(theme).layers, mapStyle(theme, true).layers]

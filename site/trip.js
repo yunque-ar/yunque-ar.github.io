@@ -18,7 +18,7 @@ const STILL_KM = 0.5 // a car that does not leave a circle of this size
 const STILL_MS = 3 * MIN // for this long is standing; neither of the two is measured
 const PACE_MS = 30 * MIN // how much of the road the pace of a car remembers, see "Following it" in the README
 const TRUST_MS = 5 * MIN // and how much the pace of the road weighs when it begins to be followed; this and the next three are not measured
-const OPEN_KMH = 60 // slower roads are those of a city: they keep their time, and their traffic says nothing about the road that follows
+const OPEN_KMH = 60 // slower roads are those of a city: their traffic says nothing about the road that follows
 export const SILENT_MS = 5 * MIN // after this long without a place nobody knows if the car stopped
 const SHARP_KM = 0.1 // the error of a place that can measure a kilometre
 
@@ -33,13 +33,8 @@ export function departureOf(hour, now) {
 /** The km of each piece of a line of [lon, lat]. */
 const piecesOf = (line) => line.slice(1).map(([lon, lat], i) => distance(line[i][1], line[i][0], lat, lon))
 
-/** A route of OSRM with this speed on the open road. */
-// ponytail: a road with many bends gets it too, until the GPS shows the pace of the car; use what OSRM says of each road if it ever matters more.
-export function atSpeed(route, kmh) {
-  const seconds = route.legs[0].annotation.duration
-  const chosen = piecesOf(route.geometry.coordinates).map((km, i) => (km * 3600 >= OPEN_KMH * seconds[i] ? (km * 3600) / kmh : seconds[i]))
-  return { ...route, kmh, duration: route.duration + totals(chosen).at(-1) - totals(seconds).at(-1), legs: [{ annotation: { duration: chosen } }] }
-}
+/** The pace, as paceOf tells it, of a car that does the whole route of OSRM with this average, or as OSRM without one. */
+export const paceAt = ({ duration, distance: metres }, kmh) => ({ own: kmh ? (TRUST_MS * metres * 3.6) / kmh / duration : TRUST_MS, road: TRUST_MS })
 
 /** Where the car is every two minutes, from a route of OSRM: { lat, lon, km, at }, and `i`, the point of the road behind it. */
 export function pointsOf({ geometry: { coordinates: line }, duration, distance: metres, legs: [{ annotation }] }, departs) {
@@ -78,10 +73,11 @@ export function placeOn({ geometry: { coordinates: line }, duration, legs: [{ an
 
 /**
  * How a followed car drives against the road: { own, road }, the ms that each takes for the same last kilometres. `before`
- * and `now` are two places of it, with what placeOn says of them. A stop, a city, a silence or an unclear place change nothing.
+ * and `now` are two places of it, with what placeOn says of them, and `first` is the pace to begin with. A stop, a city, a
+ * silence or an unclear place change nothing.
  */
-export function paceOf(before, now) {
-  const pace = before?.pace ?? { own: TRUST_MS, road: TRUST_MS }
+export function paceOf(before, now, first = { own: TRUST_MS, road: TRUST_MS }) {
+  const pace = before?.pace ?? first
   if (!before || Math.max(before.error, now.error) > SHARP_KM || Math.max(before.off, now.off) > OFF_KM) return pace
   const [own, road] = [now.at - before.at, now.elapsed - before.elapsed]
   const isOpen = distance(before.lat, before.lon, now.lat, now.lon) >= (OPEN_KMH * road) / (60 * MIN)
@@ -90,7 +86,7 @@ export function paceOf(before, now) {
   return { own: pace.own * kept + own, road: pace.road * kept + road }
 }
 
-/** The road as this car drives it. */
+/** The road at this pace. */
 // ponytail: the cities ahead get the pace of the open road too; tell them apart if the hours of arrival ever matter more.
 export const atPace = (route, { own, road }) => ({ ...route, duration: (route.duration * own) / road })
 
@@ -156,15 +152,31 @@ export function stormsOnWay(data, points, now, off = 0) {
 /** If the storms of the way can be told, until the hour that the answer gives. */
 export const canSee = ({ kind }) => ['clear', 'may', 'meet'].includes(kind)
 
-/** The trip as a line of time, from 0 when it leaves to 1 when it arrives: where the car is by now, until where it can be seen, and the dangers over it. */
-export function lineOfTime(storms, onWay, points, now) {
-  const [start, end] = [points[0].at, points.at(-1).at]
-  const on = (time) => Math.min(1, Math.max(0, (time - start) / (end - start || 1)))
-  const partOf = ({ from, to }) => [on(from.at), on(to.at)]
-  return {
-    here: on(now), seen: Math.max(on(now), canSee(storms) ? on(storms.until) : 0),
-    storms: storms.stretches.map(partOf), alerts: onWay.map((one) => ({ level: one.alert.level, part: partOf(one) })),
-  }
+/** How the road goes around one of its points, seen on the map: 0 is west to east, 1 rises to the east, 2 is south to north and 3 falls to the east. */
+function leanOf(points, i) {
+  const around = Math.max(1, Math.round(points.length / 12)) // what is seen of a longer trip has less detail
+  const [a, b] = [points[Math.max(0, i - around)], points[Math.min(points.length - 1, i + around)]]
+  const angle = Math.atan2(b.lat - a.lat, (b.lon - a.lon) * Math.cos((a.lat * Math.PI) / 180))
+  return (Math.round((angle * 4) / Math.PI) + 4) % 4
+}
+
+/**
+ * The hours to write over the road on the map, the most important first: where each danger begins, until where it can be
+ * seen, and both ends of the trip. Two of the same place would hide each other, and the place of a followed car is taken.
+ */
+export function signsOf(storms, points, now, followed) {
+  const { stretches, maybe, until } = storms
+  const [start, end] = [points[0], points.at(-1)]
+  const dangers = stretches.length ? stretches : maybe // as the title, which leaves the little lightning for the list
+  const met = dangers.filter(({ from }) => !followed || from.at > now + EVERY)
+  const isCut = canSee(storms) && end.at > until && !dangers.some(({ open }) => open)
+  const sign = (point, kind, text = hourOf(point.at)) => ({ lon: point.lon, lat: point.lat, kind, text, lean: leanOf(points, points.indexOf(point)) })
+  return [
+    ...met.map(({ from }) => sign(from, stretches.length ? 'storm' : 'may')),
+    isCut && sign(points.findLast(({ at }) => at <= until), 'limit', `${hourOf(until)} no se sabe`),
+    !followed && !met.some(({ from }) => from.at === start.at) && sign(start, 'end'),
+    sign(end, 'end'),
+  ].filter(Boolean)
 }
 
 /** If a car can be followed on this trip: not for an hour that is still far, which following would replace, nor when it ended. */
@@ -188,6 +200,16 @@ export function alertsOnWay(found, points, now) {
   }, [])
 }
 
+/** Those alerts as the list tells them: one for each colour, with all that they name, unless there is a time without any between two of them. */
+export const alertsToTell = (onWay) => onWay.reduce((told, one) => {
+  const { short, level, from_utc: from, to_utc: to, text } = one.alert
+  const i = told.findIndex(({ alert }) => alert.short === short && alert.level === level && from <= alert.to_utc && to >= alert.from_utc)
+  if (i < 0) return [...told, one]
+  const { alert } = told[i]
+  const [first, last] = [[alert.from_utc, from].toSorted()[0], [alert.to_utc, to].toSorted()[1]]
+  return told.with(i, { ...told[i], alert: { ...alert, from_utc: first, to_utc: last, text: [...new Set([alert.text, text])].join(' ') } })
+}, [])
+
 export const hourOf = (time) => clock(new Date(time).toISOString())
 
 /** The answer in words: the title, and what to expect from it. */
@@ -209,15 +231,14 @@ export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
 /** The storms are not known better than this: 5, 10, 15… */
 const about = (value) => Math.max(5, Math.round(value / 5) * 5)
 
-/** Where and when a danger is: on the road or, with the kilometre of a car that is followed, from it. One whose end cannot be seen tells none. */
-export function stretchOf({ from, to, open }, now, km = null) {
-  const until = `hasta las ${hourOf(to.at)}`
-  const begun = from.at <= now + EVERY
-  const hours = begun ? `Desde ahora${open ? '' : ` ${until}`}` : open ? `Desde las ${hourOf(from.at)}` : `De ${hourOf(from.at)} a ${hourOf(to.at)}`
-  if (km === null) return [hours, open ? `desde el km ${Math.round(from.km)}` : `km ${Math.round(from.km)} a ${Math.round(to.km)}`]
-  if (begun) return [hours, `${Math.round(to.km - km)} km más`]
+/** When a danger is met. One whose end cannot be seen tells none, and a car that is followed reads how long it takes. */
+export function hoursOf({ from, to, open }, now, followed = false) {
+  const [first, last] = [from, to].map(({ at }) => hourOf(at))
   const minutes = (from.at - now) / MIN
-  return [minutes > HORIZON ? hours : `En unos ${about(minutes)} min${open ? '' : `, ${until}`}`, `a unos ${about(from.km - km)} km`]
+  if (first === last && !open) return `Cerca de las ${first}`
+  if (from.at <= now + EVERY) return `Desde ahora${open ? '' : ` hasta las ${last}`}`
+  if (followed && minutes <= HORIZON) return `En unos ${about(minutes)} min`
+  return open ? `Desde las ${first}` : `${first} a ${last}`
 }
 
 /** What to say of a car that is this far from the road, or null. */
@@ -262,11 +283,11 @@ export function tripAlarmsOf({ stretches, utc }, onWay, now, km) {
   }).sort((a, b) => b.rank - a.rank)
 }
 
-/** `404 km a 90 km/h en ruta, unas 4 h 10 min sin paradas`. `kmh` is the chosen speed: what is left of a followed trip has none. */
+/** `404 km a 90 km/h de promedio, unas 4 h 30 min`. `kmh` is the average of the trip, if it has to be told. */
 export function lengthOf({ duration, distance: metres, kmh }) {
   const minutes = Math.max(5, Math.round(duration / 300) * 5)
   const [h, m] = [Math.floor(minutes / 60), minutes % 60]
-  return `${Math.round(metres / 1000).toLocaleString('es-AR')} km${kmh ? ` a ${kmh} km/h en ruta` : ''}, ${h ? 'unas' : 'unos'} ${[h && `${h} h`, (m || !h) && `${m} min`].filter(Boolean).join(' ')} sin paradas`
+  return `${Math.round(metres / 1000).toLocaleString('es-AR')} km${kmh ? ` a ${kmh} km/h de promedio` : ''}, ${h ? 'unas' : 'unos'} ${[h && `${h}\u00a0h`, (m || !h) && `${m}\u00a0min`].filter(Boolean).join('\u00a0')}`
 }
 
 // Measured with invented trips over eight nights, see "The trip" in the README.

@@ -238,93 +238,95 @@ main { position: relative; flex: 1; min-height: 0; }
 #town > .panel { position: absolute; z-index: 4; top: calc(var(--button) + 26px); left: max(10px, env(safe-area-inset-left)); width: min(24rem, calc(100% - 20px)); max-height: calc(100% - var(--button) - 2.5rem); overflow: auto; overscroll-behavior: contain; padding: 0.9rem 1rem 1rem; }
 #town .panel > div > * > * + * { margin-top: 0.5rem; }
 #mode { display: flex; gap: 3px; margin: 0 0 0.8rem; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); }
-:is(#mode, .when) legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+:is(#mode, .set) legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 #town #mode label { flex: 1; display: flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: var(--button); border-radius: var(--control); color: var(--muted); font-weight: 700; cursor: pointer; }
 #town #mode label:has(:checked) { background: var(--move); color: var(--on-move); }
 #town #mode label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
 #mode svg { width: 1.125rem; height: 1.125rem; }
-:is(#mode, .when) input { position: absolute; opacity: 0; pointer-events: none; }
+:is(#mode, .set) input { position: absolute; opacity: 0; pointer-events: none; }
 #trip-go { width: 100%; }
-#trip-ask .primary { margin-top: 0.9rem; }
-/* The two ends of the way, joined by the road that is not known yet. */
-.legs { position: relative; display: grid; gap: 0.6rem; padding-left: 1.6rem; }
-.legs > div { position: relative; }
-.legs label { line-height: 1.5rem; }
-.legs > div::before { content: ''; position: absolute; left: -1.6rem; top: calc(1.5rem + var(--field) / 2 - 6px); box-sizing: border-box; width: 12px; height: 12px; border: 3px solid var(--ink); border-radius: 50%; }
-.legs > div:last-child::before { background: var(--ink); }
-.legs > div:first-child::after { content: ''; position: absolute; left: calc(-1.6rem + 4.5px); top: calc(1.5rem + var(--field) / 2 + 10px); bottom: calc(-2.1rem - var(--field) / 2 + 10px); border-left: 3px dotted var(--muted); }
-.legs .rows:not(:empty) { margin-top: 0.4rem; }
-.field { display: flex; gap: 0.4rem; }
-.field input { flex: 1; min-width: 0; }
-.field button { flex: none; display: grid; place-items: center; width: var(--field); min-height: var(--field); padding: 0; color: var(--move); }
-.field svg { width: 1.25rem; height: 1.25rem; }
+#trip-ask .primary { min-height: 44px; margin-top: 0.8rem; font-size: 0.9375rem; }
+/* The two ends of the way, on one card: the name of each at its left. */
+.legs { overflow: hidden; border: 1px solid var(--line); border-radius: var(--surface); background: var(--ground); }
+.leg { display: flex; align-items: center; padding: 0 0.35rem 0 0.8rem; }
+.leg + .rows + .leg { border-top: 1px solid var(--line); }
+.leg label { flex: none; width: 3.5rem; color: var(--muted); font-size: var(--small); }
+#town .leg input[type] { flex: 1; min-width: 0; height: 48px; padding: 0; border: 0; background: none; }
+.leg:has(input:focus-visible) { border-radius: calc(var(--surface) - 1px); box-shadow: inset 0 0 0 2px var(--move); }
+#town .leg input[type]:focus-visible { outline: none; } /* its row shows it */
+.leg button { position: relative; flex: none; display: grid; place-items: center; width: var(--field); min-height: var(--field); padding: 0; --face: transparent; color: var(--move); }
+.leg svg { width: 1.25rem; height: 1.25rem; }
+.legs .rows { padding: 0 0.5rem 0.5rem; }
 /* While a town is being chosen, only its list: the keyboard takes the rest of a phone. */
-.legs:has(#trip-from-found:not(:empty)) > div:last-child, .legs:has(#trip-from-found:not(:empty)) > div::after,
-#trip-ask:has(.rows:not(:empty)) :is(.when, #trip-time, #trip-go), #trip-ask:not(:has(#trip-later:checked)) #trip-time { display: none !important; }
-.when { display: flex; gap: 0.4rem; margin: 0.9rem 0 0; padding: 0; border: 0; }
-#town .when label { flex: 1; display: grid; place-items: center; min-height: var(--button); border: 1px solid var(--line); border-radius: var(--control); background: var(--raised); font-size: 0.875rem; cursor: pointer; }
-#town .when label:has(:checked) { border-color: var(--move); box-shadow: inset 0 0 0 1px var(--move); font-weight: 700; }
-#town .when label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
-.speed { align-items: center; }
-.speed span { color: var(--muted); font-size: 0.875rem; white-space: nowrap; }
+#trip-from-found:not(:empty) + .leg, #trip-ask:has(.rows:not(:empty)) :is(.set, #trip-time, #trip-go), #trip-ask:not(:has(#trip-later:checked)) #trip-time { display: none !important; }
+/* A choice in one line: its name, and all that it can be. */
+.set { display: flex; align-items: center; justify-content: space-between; gap: 0.8rem; font-size: 0.875rem; line-height: 1.25; }
+.set small { display: block; color: var(--muted); font-size: 0.75rem; }
+.set fieldset { flex: 0 1 13.4rem; display: flex; gap: 2px; min-width: 0; margin: 0; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); }
+#town .set label { position: relative; flex: 1; display: grid; place-items: center; min-height: 34px; border-radius: var(--control); color: var(--muted); white-space: nowrap; cursor: pointer; }
+#town .set label:has(:checked) { background: var(--raised); box-shadow: inset 0 0 0 1px var(--muted); color: var(--ink); font-weight: 700; }
+#town .set label:has(:focus-visible) { outline: 2px solid var(--ink); outline-offset: 2px; }
+#town #trip-time { width: 13.4rem; max-width: 100%; margin-left: auto; }
 
 #trip-ask .credits svg { display: none; }
 #trip-ask .credits:has(> .wrong) { display: flex; gap: 0.5rem; color: var(--ink); font-size: 0.875rem; }
 #trip-ask .credits:has(> .wrong) svg { display: block; flex: none; width: 1.125rem; height: 1.125rem; }
 
-/* The answer of a trip. */
-.head { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: 0.5rem 0.75rem; }
-.head h2 { flex: 1 1 9rem; font-size: 1.125rem; }
-.head button { flex: none; padding: 0 0.7rem; font-size: var(--small); }
-/* The trip as a line of time, with the signs of its line on the map: solid, dashed, and red for a storm. */
-.way { padding: 1rem 6px 0; }
-.way:not(:has(.limit)) { padding-top: 0.4rem; }
-.bar { position: relative; height: 12px; }
-.bar::before, .bar::after { content: ''; position: absolute; z-index: 1; top: 0; left: -6px; box-sizing: border-box; width: 12px; height: 12px; border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); }
-.bar::after { right: -6px; left: auto; }
-.bar i, .zones i { position: absolute; top: 3px; height: 6px; }
-.bar .seen { background: var(--ink); }
-.bar .past { background: var(--muted); opacity: 0.55; }
-.bar .later { top: 4.5px; height: 3px; background: repeating-linear-gradient(90deg, var(--muted) 0 5px, transparent 5px 10px); }
-.bar .storm { z-index: 1; top: -1px; height: 14px; min-width: 10px; border-radius: 4px; background: #ff3b30; box-shadow: 0 0 0 2px var(--panel); }
-.bar .limit { z-index: 2; top: -5px; height: 22px; border-left: 2px solid var(--ink); }
-.bar small { position: absolute; top: -0.85rem; left: 0.35rem; color: var(--muted); font-size: 0.75rem; font-style: normal; line-height: 1; white-space: nowrap; }
-.bar .back small { right: 0.5rem; left: auto; }
-.bar .car, .pin.car { display: grid; place-items: center; border-radius: 50%; background: var(--move); color: var(--on-move); }
-.bar .car { z-index: 3; top: -5px; width: 22px !important; height: 22px; margin-left: -11px; box-shadow: 0 0 0 2px var(--panel); }
-.bar .car svg { width: 14px; height: 14px; }
-.zones { position: relative; height: 6px; margin-top: 0.4rem; }
-.zones i { top: 0; min-width: 6px; border-radius: 3px; background: var(--risk); }
-[data-theme='relief'] .zones i { box-shadow: 0 0 0 1px #14161a; }
-.from-to { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 1rem; margin: 0.3rem -6px 0; color: var(--muted); font-size: var(--small); line-height: 1.35; }
-.from-to > span { display: flex; gap: 0.4rem; }
-.from-to > span:last-child { flex-direction: row-reverse; text-align: right; }
-.from-to b, .events b { color: var(--ink); font-variant-numeric: tabular-nums; }
-.worst { display: flex; align-items: start; gap: 0.5rem; font-size: 0.875rem; line-height: 1.35; }
+/* The answer of a trip: what to expect at a glance, and the rest in "Más datos". */
+.head { display: flex; align-items: center; gap: 0.6rem; }
+.head > div { flex: 1; }
+.head h2 { font-size: 1rem; }
+.head p { color: var(--muted); font-size: 0.875rem; line-height: 1.35; text-wrap: pretty; }
+.head b { color: var(--ink); font-variant-numeric: tabular-nums; }
+.head .tile { flex: none; width: 36px; height: 36px; }
+.head .tile svg { width: 22px; height: 22px; }
+#trip-answer .tile:not([data-risk]) { box-shadow: inset 0 0 0 1px var(--line); }
+#trip-answer .tile[data-risk='red'] { color: #fff; }
+[data-theme='relief'] #trip-answer .tile[data-risk='red'] { --risk: #d3261c; }
+.head button { position: relative; flex: none; display: grid; place-items: center; width: 36px; padding: 0; color: var(--move); }
+.head button svg { width: 19px; height: 19px; }
+.worst { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; line-height: 1.35; }
 .worst svg { flex: none; width: 1.125rem; height: 1.125rem; color: var(--risk); }
-[data-theme='relief'] :is(.worst, .alert) svg { stroke: #14161a; stroke-width: 12; paint-order: stroke fill; }
-.acts { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-#town .acts { margin-top: 0.8rem; }
-.acts button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.5rem; font-size: 0.875rem; white-space: nowrap; }
-.acts svg { width: 0.8rem; height: 0.8rem; color: var(--move); rotate: 90deg; }
-#town .acts .sure { --face: var(--ink); border-color: transparent; color: var(--panel); font-weight: 700; }
-.acts [aria-expanded='true'] { border-color: var(--move); }
+#trip-answer:has(.full:not([hidden])) > .worst { display: none; } /* the list has them all */
+[data-theme='relief'] :is(.worst, .alert) > svg { stroke: #14161a; stroke-width: 12; paint-order: stroke fill; }
+.acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
+#town .acts { margin-top: 0.7rem; }
+.acts button { flex: 1 1 auto; display: flex; align-items: center; justify-content: center; gap: 0.45rem; min-height: 40px; padding: 0 0.6rem; font-size: 0.875rem; white-space: nowrap; }
+.acts svg { width: 17px; height: 17px; color: var(--move); }
+.acts .primary svg { color: inherit; }
+.acts .quiet { --face: var(--panel); flex-grow: 0; padding: 0 0.5rem; border-color: transparent; }
+.acts .quiet:first-child { margin-left: -0.5rem; }
+.acts .quiet:last-child { margin-right: -0.5rem; }
+/* Under a list longer than the panel, still at hand. */
+#trip-answer:has(.full:not([hidden])) .acts { position: sticky; z-index: 2; bottom: -1rem; padding: 0.3rem 0; background: var(--panel); }
+.acts [aria-expanded] svg { width: 0.75rem; height: 0.75rem; rotate: 90deg; }
 .acts [aria-expanded='true'] svg { rotate: -90deg; }
-.full > button { width: 100%; }
-.full > * + * { margin-top: 0.6rem; }
-.events { padding: 0.2rem 0 0; list-style: none; }
-.events li { position: relative; display: flex; align-items: start; gap: 0.7rem; padding-bottom: 0.7rem; line-height: 1.5rem; }
+#town .acts .sure { --face: var(--ink); border-color: transparent; color: var(--panel); font-weight: 700; }
+/* Its hours, down the road: solid, dashed where nobody knows yet, and red for a storm, as on the map. */
+#town .full { margin-top: 0.7rem; }
+.full > * + * { margin-top: 0.5rem; }
+.events { padding: 0; list-style: none; line-height: 1.25; }
+.events li { position: relative; display: grid; grid-template-columns: 2.9rem 1.75rem 1fr auto; align-items: start; gap: 0 0.35rem; padding-bottom: 0.5rem; }
 .events li:last-child { padding-bottom: 0; }
-.events li:not(:last-child)::before { content: ''; position: absolute; top: 0.75rem; bottom: -0.75rem; left: calc(0.75rem - 2px); width: 4px; background: var(--ink); }
-:is(.unseen li, .events .limit, .events .limit ~ li):not(:last-child)::before { left: calc(0.75rem - 1.5px); width: 3px; background: repeating-linear-gradient(180deg, var(--muted) 0 5px, transparent 5px 10px); }
-.events li > :is(i, svg) { position: relative; flex: none; width: 1.5rem; height: 1.5rem; }
-.events svg { padding: 1px; border-radius: 4px; background: var(--panel); color: var(--risk, #ff3b30); }
-.events .may svg { color: var(--muted); }
-.events i::before { content: ''; position: absolute; inset: 6px; border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); }
-.events .limit i::before { inset: 11px 4px; border-width: 2px 0 0; border-radius: 0; background: none; }
-.events li > span { flex: 1; display: flex; flex-wrap: wrap; gap: 0 0.5rem; }
-.events small { flex: 1 0 100%; color: var(--muted); font-size: var(--small); line-height: 1.35; }
-.events button { flex: none; padding: 0 0.7rem; font-size: var(--small); }
+.events b { font-variant-numeric: tabular-nums; }
+.events li:not(:last-child)::before { content: ''; position: absolute; top: 0.6rem; bottom: -0.5rem; left: calc(4.125rem - 2px); width: 4px; background: var(--ink); }
+:is(.unseen li, .events .limit, .events .limit ~ li):not(:last-child)::before { left: calc(4.125rem - 1.5px); width: 3px; background: repeating-linear-gradient(180deg, var(--muted) 0 5px, transparent 5px 10px); }
+.events li > :is(i, svg, .tile) { position: relative; justify-self: center; }
+.events i { width: 12px; height: 12px; margin-top: 3px; border: 3px solid var(--ink); border-radius: 50%; background: var(--panel); }
+.events .limit i { width: 16px; height: 0; margin-top: 9px; border-width: 2px 0 0; border-radius: 0; background: none; }
+.events .limit span { color: var(--muted); }
+.events li > svg { width: 22px; height: 22px; margin-top: -2px; padding: 2px; background: var(--panel); color: var(--risk); }
+.events .tile { width: 28px; height: 28px; margin-top: -4px; }
+.events :is(.storm, .may, .alert) > span:not(.tile) { font-weight: 700; }
+.events small { display: block; color: var(--muted); font-size: var(--small); font-weight: 400; line-height: 1.35; text-wrap: pretty; }
+/* The whole line shows its place on the map. */
+.events button { min-height: 0; padding: 0.25rem; border: 0; background: none; color: var(--move); }
+.events button svg { display: block; width: 0.75rem; height: 0.75rem; }
+#town #trip-answer .events button { position: static; transform: none; }
+#town #trip-answer .events button::after { content: ''; position: absolute; inset: -0.35rem 0 0.15rem; }
+.odds { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--muted); font-size: var(--small); line-height: 1.35; }
+.odds span { text-wrap: pretty; }
+.odds button { flex: none; padding: 0 0.7rem; font-size: var(--small); }
 #town label { display: block; }
 #town input:is([type='search'], [type='time']) { display: block; width: 100%; height: var(--button); padding: 0 0.7rem; border: 1px solid var(--muted); border-radius: var(--control); background: var(--ground); color: var(--ink); font: inherit; font-size: 1rem; } /* under 16 px an iPhone zooms in */
 #town :is(.rows, .credits):empty { display: none; }
@@ -357,14 +359,14 @@ main { position: relative; flex: 1; min-height: 0; }
 #town .loud svg { color: var(--move); }
 @media (pointer: coarse) { /* touched at 44, the room that there is between them */
   #town { --field: 44px; }
-  #town :is(#mode label, #locate, .loud, .where button, #town-answer > button, .when label, #trip-answer button) { position: relative; }
-  #town :is(#mode label, #locate, .loud, .where button, #town-answer > button, .when label, #trip-answer button)::after { content: ''; position: absolute; inset: -5px 0; }
+  #town :is(#mode label, #locate, .loud, .where button, #town-answer > button, .set label, #trip-answer button) { position: relative; }
+  #town :is(#mode label, #locate, .loud, .where button, #town-answer > button, .set label, #trip-answer button)::after { content: ''; position: absolute; inset: -5px 0; }
   #town :is(.rows button, input:is([type='search'], [type='time'])) { min-height: 44px; }
 }
 #town .loud[aria-pressed='true'] { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
 #town .loud[aria-pressed='true'] svg { color: inherit; }
 .pin.here svg { width: 1.75rem; height: 1.75rem; color: var(--move); }
-.pin.car { width: 2rem; height: 2rem; box-shadow: 0 0 0 2px var(--ground); }
+.pin.car { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: var(--move); box-shadow: 0 0 0 2px var(--ground); color: var(--on-move); }
 .pin.car svg { width: 1.25rem; height: 1.25rem; color: inherit; stroke: none; }
 
 /* The alarm: over everything of the map until it is closed. */
@@ -582,13 +584,22 @@ nav { display: flex; gap: 0.5rem; }
   /* Above an open panel stays the strip of map that closes it, not the head of the card. */
   body:has(nav > details[open]) #card { visibility: hidden; }
   /* The answer of a trip goes to the foot, with its road in view over it. */
+  .acts [aria-expanded] svg { rotate: -90deg; } /* it opens upwards */
+  .acts [aria-expanded='true'] svg { rotate: 90deg; }
   #town:has(#trip:not([hidden]) > #trip-answer:not([hidden])) > .panel { top: auto; right: var(--edge); bottom: 2.75rem; left: var(--edge); width: auto; max-height: calc(100% - var(--button) - 26px - 2.75rem); padding: 0.8rem 0.9rem; }
+}
+/* Its three buttons in one line on every phone but the narrowest, where the first one takes a line. */
+@media (max-width: 24.3em) { .acts button:not([aria-expanded]) svg { display: none; } }
+@media (max-width: 22.4em) {
+  .acts > :first-child:not(.quiet) { flex-basis: 100%; }
+  .acts :first-child:not(.quiet) + .quiet { margin-left: -0.5rem; }
+  .acts .quiet:last-child { margin-left: auto; }
 }
 /* On a phone the switch comes back with "Más datos". */
 @media (max-width: 45em), (max-height: 480px) {
   #town:has(#trip:not([hidden]) > #trip-answer:not([hidden]) > .full[hidden]) #mode { display: none; }
   /* The alarm says it larger, and between both the car has to be seen. */
-  main:has(#alarm:not([hidden])) #trip-answer:has(> .loud):has(.full[hidden]) > :is(.head, .head + p, .worst, .credits) { display: none; }
+  main:has(#alarm:not([hidden])) #trip-answer:has(> .loud):has(.full[hidden]) > :is(.head, .worst, .credits) { display: none; }
 }
 /* Two lines beside the mark: the hour, and under the name that these are no alerts. */
 @media (max-width: 37em), (max-width: 45em) and (min-height: 481px) {
@@ -711,7 +722,7 @@ nav { display: flex; gap: 0.5rem; }
     --ground: Canvas; --panel: Canvas; --raised: Canvas; --ink: CanvasText; --muted: CanvasText; --invert: 0;
     --move: Highlight; --on-move: HighlightText; --flash: CanvasText; --on-flash: Canvas;
   }
-  #alarm, .bar *, .pin.car, .zones *, .events ::before, .primary, .ramp, .cover, .tile, #slider, #strength, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, :is(h2, h3)[data-level]::before, [data-level] > h2::before { forced-color-adjust: none; }
+  #alarm, .pin.car, .events ::before, .primary, .ramp, .cover, .tile, #slider, #strength, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, :is(h2, h3)[data-level]::before, [data-level] > h2::before { forced-color-adjust: none; }
   .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: none; } /* the library brings its own for this */
 }
 @media (forced-colors: active) and (prefers-color-scheme: dark) { :root, [data-theme] { --invert: 1; } }

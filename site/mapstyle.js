@@ -34,6 +34,7 @@ const byLevel = (intense, strong, moderate) => ['match', ['get', 'level'], 'inte
 /** The arrows and circles of cells without flashes are dimmed; their point is hollow instead. */
 const dimmed = (opacity) => ['*', opacity, ['case', ['get', 'quiet'], 0.65, 1]]
 const NAME = ['coalesce', ['get', 'name:es'], ['get', 'name:latin'], ['get', 'name']]
+const isDanger = ['match', ['get', 'what'], ['storm', 'may'], true, false]
 const isClass = (...names) => ['match', ['get', 'class'], names, true, false]
 const isShape = (name) => ['==', ['geometry-type'], name]
 const LARGE = ['any', ['==', ['get', 'capital'], 1], ['>=', ['get', 'people'], 290000]]
@@ -57,6 +58,14 @@ const besidePoint = {
   'text-variable-anchor': ['left', 'right', 'bottom', 'top', 'bottom-left', 'bottom-right', 'top-left', 'top-right'],
   'text-radial-offset': 0.6, 'text-justify': 'auto', 'text-padding': 2,
 }
+
+/** Where an hour goes beside a road, in ems from it: for each lean of the road, see leanOf in trip.js, every side but its own two, and
+    then the best two again from farther, as the triangle of an alert may be on the road itself. */
+const SIDES = {
+  left: [1.3, 0], right: [-1.3, 0], top: [0, 1.2], bottom: [0, -1.2],
+  'top-left': [1, 0.9], 'top-right': [-1, 0.9], 'bottom-left': [1, -0.9], 'bottom-right': [-1, -0.9],
+}
+const besideRoad = (...sides) => ['literal', [...sides.flatMap((side) => [side, SIDES[side]]), ...sides.slice(0, 2).flatMap((side) => [side, SIDES[side].map((ems) => ems * 2.2)])]]
 
 /** What talks about storms: the view of the clouds hides it, so that the two never compete. */
 const STORMS = new Set(['cores', 'zones', 'airports', 'risks', 'risk-area', 'route', 'arrows', 'cells'])
@@ -134,7 +143,7 @@ export function mapStyle(theme, cloudy = false, strength = 1) {
       { id: 'trip-later', type: 'line', source: 'trip', filter: ['==', ['get', 'kind'], 'later'], layout: { 'line-join': 'round' }, paint: { 'line-color': c.label, 'line-width': 2.5, 'line-dasharray': [1.5, 1.5] } },
       { id: 'trip', type: 'line', source: 'trip', filter: ['match', ['get', 'kind'], ['past', 'seen'], true, false], layout: { 'line-join': 'round' }, paint: { 'line-color': ['match', ['get', 'kind'], 'past', c.region, c.label], 'line-width': 3.5 } },
       { id: 'trip-storm', type: 'line', source: 'trip', filter: ['==', ['get', 'kind'], 'storm'], layout: { 'line-join': 'round', 'line-cap': 'round' }, paint: { 'line-color': RISK.red, 'line-width': 5.5 } },
-      { id: 'trip-end', type: 'circle', source: 'trip', filter: isShape('Point'), paint: { 'circle-radius': 5.5, 'circle-color': c.label, 'circle-stroke-color': c.edge, 'circle-stroke-width': 2.5 } },
+      { id: 'trip-end', type: 'circle', source: 'trip', filter: ['==', ['get', 'kind'], 'end'], paint: { 'circle-radius': 5.5, 'circle-color': c.label, 'circle-stroke-color': c.edge, 'circle-stroke-width': 2.5 } },
       // Where the chosen cell came from: dashed, with a point per image. Where it goes is the solid arrow.
       { id: 'route-halo', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.edge, 'line-width': 5, 'line-opacity': 0.6 } },
       { id: 'route', type: 'line', source: 'route', filter: isShape('LineString'), paint: { 'line-color': c.chosen, 'line-width': 2, 'line-dasharray': [2, 1.5] } },
@@ -179,6 +188,23 @@ export function mapStyle(theme, cloudy = false, strength = 1) {
           'icon-allow-overlap': true, 'icon-size': byLevel(1, 0.9, 0.6),
         },
         paint: { 'icon-opacity': dimmed(1) },
+      },
+      // The hours of a trip, over the names, which make room for them. The danger gets its place first.
+      {
+        id: 'trip-hour', type: 'symbol', source: 'trip', filter: ['==', ['get', 'kind'], 'hour'],
+        layout: {
+          'text-field': ['case', isDanger, ['format', ['image', ['concat', 'bolt-', ['get', 'what']]], { 'vertical-align': 'center' }, ' ', {}, ['get', 'text'], {}], ['format', ['get', 'text'], {}]],
+          'text-font': ['case', ['==', ['get', 'what'], 'limit'], ['literal', ['Noto Sans Regular']], ['literal', ['Noto Sans Bold']]],
+          'text-size': ['match', ['get', 'what'], 'storm', 15, 'limit', 12, 13], 'text-max-width': 20,
+          'text-variable-anchor-offset': ['match', ['get', 'lean'],
+            0, besideRoad('bottom', 'top', 'bottom-left', 'top-left', 'bottom-right', 'top-right'),
+            1, besideRoad('top-left', 'bottom-right', 'left', 'top', 'right', 'bottom'),
+            2, besideRoad('left', 'right', 'top-left', 'bottom-left', 'top-right', 'bottom-right'),
+            besideRoad('bottom-left', 'top-right', 'left', 'bottom', 'right', 'top')],
+          'text-justify': 'auto', 'icon-image': ['match', ['get', 'what'], 'storm', 'tag-storm', 'tag'], 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 7, 3, 7],
+          'symbol-sort-key': ['get', 'order'],
+        },
+        paint: { 'text-color': ['match', ['get', 'what'], 'storm', '#ffffff', c.label] },
       },
       // One for each area with an alert of the SMN. Those that do not fit wait for a closer zoom.
       {
