@@ -21,7 +21,7 @@ function stormAt(km, speed) {
   const cell = { id: `c${km}`, lat, lon, area: [[lat, lon]], speed_kmh: speed, bearing_deg: 90, level: 'strong', flashes: 90, track: [[IMAGE, lat, lon, -65, lat, lon, 90]] }
   return { cell, core: [0, 60, 120, 180, 240, 300, 360].map((b) => destination(lat, lon, b, 4)), lightning: [lon, lat, 90, speed, 0] }
 }
-const weather = (...storms) => ({ image_utc: IMAGE, cells: storms.flatMap(({ cell }) => cell ?? []), cores: storms.map(({ cell }) => cell ?? { speed_kmh: null, bearing_deg: null }), lightning: storms.map(({ lightning }) => lightning), frames: [{ utc: IMAGE, cores: storms.map(({ core }) => core) }] })
+const weather = (...storms) => ({ image_utc: IMAGE, bounds: { west: -76, south: -56, east: -47, north: -20 }, cells: storms.flatMap(({ cell }) => cell ?? []), cores: storms.map(({ cell }) => cell ?? { speed_kmh: null, bearing_deg: null }), lightning: storms.map(({ lightning }) => lightning), frames: [{ utc: IMAGE, cores: storms.map(({ core }) => core) }] })
 /** Lightning that belongs to no storm of the image, as happens under a warmer cloud. */
 const lightningAt = (km) => ({ ...stormAt(km, 0), cell: undefined })
 // Behind a car that drives, on the way to one that stands at km 50.
@@ -293,7 +293,7 @@ test('the answer starts with the storm and its hours, and does not push to leave
   assert.ok(!inView(answer).includes('km de Origen')) // the map tells where
   assert.deepEqual([answer.find('Seguir con GPS').className, signOf(answer)], ['', 'red'])
   const { answer: calm } = await asked(weather())
-  assert.deepEqual([calm.find('Seguir con GPS').className, signOf(calm)], ['primary', undefined])
+  assert.deepEqual([calm.find('Seguir con GPS').className, signOf(calm)], ['primary', 'none'])
   // With the car on its way, how long it takes.
   const car = await followedAt50(weather(stormAt(100, 0)))
   assert.match(inView(car.answer), /<h2>Riesgo de tormenta con rayos<\/h2><p><b>En unos \d+ min\.<\/b> Conviene esperar bajo techo\.</)
@@ -363,17 +363,43 @@ test('"Seguir con GPS" calls only when no storm is seen, and is not there for an
   for (const hour of ['17:45', '23:30', '12:30']) assert.equal(await button(weather(), hour), null, hour)
 })
 
+/** A storm with lightning 200 km south of km 200: it is not met, and it is not far either. */
+const ASIDE = (() => {
+  const [lon, lat] = destination(place(200)[1], place(200)[0], 180, 200)
+  const { cell, ...storm } = stormAt(200, 0)
+  return { ...storm, cell: { ...cell, lat, lon, area: [[lat, lon]] }, core: [0, 90, 180, 270, 360].map((b) => destination(lat, lon, b, 4)), lightning: [lon, lat, 90, 0, 0] }
+})()
+
+test('without a storm around nor an alert, the answer is that there is none on the way', async (t) => {
+  mock.timers.enable({ apis: ['Date'], now: NOW })
+  t.after(() => mock.timers.reset())
+  const car = await asked(weather())
+  assert.match(car.told(), /<h2>Sin tormentas en el camino<\/h2>/)
+  assert.deepEqual(car.hours(), ['17:17', '21:17'])
+  assert.equal(car.answer.find('tile').dataset.risk, 'none')
+  car.answer.find('Más datos').on.click()
+  assert.ok(!car.told().includes('Desde acá no se sabe'))
+  assert.match(car.told(), /hasta una hora adelante/)
+  assert.ok(!car.told().includes('por tormentas en el camino')) // already told in the title
+  // Nobody says so if the SMN has an alert there, if it could not be read or if it does not speak about that place.
+  const abroad = [towns[0], { ...towns[1], properties: { ...towns[1].properties, country: 'UY' } }]
+  for (const [list, more] of [[towns, { alerts: { alerts: [alertOver(120, 180)] } }], [towns, { note: 'Sin alertas nuevas' }], [abroad, {}]]) {
+    assert.match((await asked(weather(), list, more)).told(), /No se ven tormentas con rayos hasta las 18:00/)
+  }
+  assert.match((await asked(weather(ASIDE))).told(), /Hay una tormenta a unos 200 km: conviene volver a mirar\./)
+})
+
 test('over the road goes until when it can be seen, and nothing more when nobody can say', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
-  assert.deepEqual((await asked(weather())).hours(), ['18:00\nno se sabe', '17:17', '21:17'])
+  assert.deepEqual((await asked(weather(ASIDE))).hours(), ['18:00\nno se sabe', '17:17', '21:17'])
   assert.deepEqual((await asked(null)).hours(), ['17:17', '21:17'])
 })
 
 test('where the estimate ends does not sound like a storm', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
-  const { answer } = await asked(weather())
+  const { answer } = await asked(weather(ASIDE))
   answer.find('Más datos').on.click()
   assert.match(inView(answer), /<b>18:00<\/b><i><\/i><span>Desde acá no se sabe<\/span></)
   assert.ok(!inView(answer).includes('se ven las tormentas'))

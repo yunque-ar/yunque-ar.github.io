@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
 import { destination } from './geo.js'
-import { alertsOnWay, alertsToTell, atPace, canFollow, departureOf, hasArrived, hoursOf, lengthOf, offOf, paceAt, paceOf, placeOn, pointsOf, roadBetween, signsOf, stayOf, stormsOnWay, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, alertsToTell, atPace, canFollow, departureOf, freeOf, hasArrived, hoursOf, lengthOf, offOf, paceAt, paceOf, placeOn, pointsOf, roadBetween, signsOf, stayOf, stormsOnWay, tripAlarmsOf, tripOddsOf, wordsOfTrip } from './trip.js'
 
 const IMAGE = '2026-12-23T20:00:00Z'
 const NOW = Date.parse('2026-12-23T20:15:00Z') // 17:15 in Argentina
@@ -16,7 +16,8 @@ const ring = ({ lat, lon }, km = 4) => [0, 60, 120, 180, 240, 300, 360].map((b) 
 const cell = (where, more = {}) => ({ id: 'c1', ...where, area: [[where.lat, where.lon]], speed_kmh: null, bearing_deg: null, level: 'strong', flashes: 90, track: [[IMAGE, where.lat, where.lon, -65, where.lat, where.lon, 90]], ...more })
 /** Lightning at a place, with its course: longitude, latitude, flashes, and km/h to the east and north. */
 const flashesAt = ({ lat, lon }, count, { speed_kmh: speed, bearing_deg: bearing } = {}) => [lon, lat, count, speed ? speed * Math.sin((bearing * Math.PI) / 180) : 0, speed ? speed * Math.cos((bearing * Math.PI) / 180) : 0]
-const sky = (cells, cores = cells.map((c) => ring(c)), motions = cells) => ({ image_utc: IMAGE, cells, cores: motions, lightning: cells.map((c, i) => flashesAt(c, c.flashes, motions[i])), frames: [{ utc: IMAGE, cores }] })
+const BOUNDS = { west: -76, south: -56, east: -47, north: -20 }
+const sky = (cells, cores = cells.map((c) => ring(c)), motions = cells) => ({ image_utc: IMAGE, bounds: BOUNDS, cells, cores: motions, lightning: cells.map((c, i) => flashesAt(c, c.flashes, motions[i])), frames: [{ utc: IMAGE, cores }] })
 const points = pointsOf(route, NOW)
 
 test('the car is where the road and the time say', () => {
@@ -178,7 +179,48 @@ test('the time of departure is the nearest one, so a trip that already started c
   assert.equal(departureOf('', NOW), NOW)
 })
 
-test('the words never say that the way is free', () => {
+/** A storm this far to the south of the kilometre 200. */
+const southOf = (km, more) => { const [lon, lat] = destination(place(200).lat, place(200).lon, 180, km); return cell({ lat, lon }, more) }
+const freeBy = (cells, { trip = points, calm = true, data = {} } = {}) => freeOf(stormsOnWay({ ...sky(cells), ...data }, trip, NOW), calm)
+
+test('the way is free of storms only when the closest one is far from all of it', () => {
+  const free = freeBy([southOf(600)])
+  assert.equal(free.kind, 'free')
+  assert.deepEqual(wordsOfTrip(free, points, NOW), ['Sin tormentas en el camino', 'La tormenta más cercana está a unos 600 km. Sin alertas del SMN.'])
+  assert.equal(freeBy([southOf(320)]).kind, 'free')
+  assert.equal(freeBy([southOf(280)]).kind, 'clear')
+  // The cloud counts as much as its lightning, and each of them alone.
+  assert.equal(freeBy([southOf(600, { area: [[place(200).lat - 1, place(200).lon]] })]).kind, 'clear')
+  assert.equal(freeBy([southOf(280, { flashes: 0 })], { data: { lightning: [] } }).kind, 'clear')
+  assert.equal(freeBy([], { data: { lightning: [flashesAt(southOf(280), 1)] } }).kind, 'clear')
+  assert.deepEqual(wordsOfTrip(freeBy([]), points, NOW), ['Sin tormentas en el camino', 'No se ve ninguna en el mapa. Sin alertas del SMN.'])
+})
+
+test('nothing else may warn, and the image has to see around the whole way', () => {
+  assert.equal(freeBy([], { calm: false }).kind, 'clear')
+  assert.equal(freeBy([cell(place(50))]).kind, 'meet')
+  assert.equal(freeBy([], { data: { bounds: { ...BOUNDS, north: -30 } } }).kind, 'clear')
+  assert.equal(freeBy([], { data: { bounds: { ...BOUNDS, west: -66 } } }).kind, 'clear')
+  const down = pointsOf({ ...route, geometry: { coordinates: road.map(([lon], i) => [lon, -50 - i / 15]) } }, NOW) // it ends where the satellite sees no lightning
+  assert.equal(freeBy([], { trip: down }).kind, 'clear')
+})
+
+test('a free way has no hour in between, up to where it was measured', () => {
+  assert.deepEqual(signsOf(freeBy([]), points, NOW).map(({ text }) => text), ['17:15', '21:15'])
+  const long = pointsOf({ ...route, duration: 8 * 3600, legs: [{ annotation: { duration: Array(40).fill(720) } }] }, NOW)
+  assert.equal(wordsOfTrip(freeBy([], { trip: long }), long, NOW)[0], 'Sin tormentas en el camino hasta las 22:00')
+  assert.deepEqual(signsOf(freeBy([], { trip: long }), long, NOW).map(({ text }) => text), ['22:00\nno se sabe', '17:15', '01:15'])
+})
+
+test('with a storm that is not so far, the words tell how far it is', () => {
+  const words = (km) => wordsOfTrip(freeBy([southOf(km)]), points, NOW)
+  assert.deepEqual(words(43), ['No se ven tormentas con rayos hasta las 18:00', 'Hay una tormenta a unos 40 km: conviene volver a mirar.'])
+  assert.match(words(170)[1], /^Hay una tormenta a unos 150 km:/)
+  assert.match(tripOddsOf(freeBy([southOf(170)]), NOW), /4 de cada 100/)
+  assert.match(tripOddsOf(freeBy([]), NOW), /2 de cada 100/)
+})
+
+test('without the SMN, the words do not say that the way is free', () => {
   const [title, text] = wordsOfTrip(stormsOnWay(sky([]), points, NOW), points, NOW)
   assert.equal(title, 'No se ven tormentas con rayos hasta las 18:00')
   assert.match(text, /Puede nacer una.*volver a mirar/)
@@ -259,7 +301,7 @@ test('a danger tells its hours, and the trip its length and its average', () => 
 test('how often the answer was right goes only with the answers that look ahead', () => {
   assert.match(tripOddsOf(stormsOnWay(sky([cell(place(50))]), points, NOW), NOW), /8 de cada 10/)
   assert.match(tripOddsOf(stormsOnWay(sky([cell(place(5))]), points, NOW), NOW), /9 de cada 10/)
-  assert.match(tripOddsOf(stormsOnWay(sky([]), points, NOW), NOW), /3 de cada 100/)
+  assert.match(tripOddsOf(stormsOnWay(sky([]), points, NOW), NOW), /4 de cada 100/)
   assert.match(tripOddsOf({ kind: 'may', stretches: [] }, NOW), /5 de cada 10 /)
   assert.equal(tripOddsOf({ kind: 'late', stretches: [] }, NOW), null)
 })

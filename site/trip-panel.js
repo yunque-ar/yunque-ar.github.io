@@ -4,7 +4,7 @@ import { capital, distance, placeOf } from './geo.js'
 import { hazardsOf, noAlertsOf, titleOf, whenOf } from './risk.js'
 import { RISK } from './mapstyle.js'
 import { findTowns, labelOf } from './town.js'
-import { alertsOnWay, alertsToTell, atPace, canFollow, canSee, departureOf, hasArrived, hourOf, hoursOf, lengthOf, offOf, paceAt, paceOf, placeOn, pointsOf, roadBetween, signsOf, SILENT_MS, stayOf, stormsOnWay, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
+import { alertsOnWay, alertsToTell, atPace, canFollow, canSee, departureOf, freeOf, hasArrived, hourOf, hoursOf, lengthOf, offOf, paceAt, paceOf, placeOn, pointsOf, roadBetween, signsOf, SILENT_MS, stayOf, stormsOnWay, tripAlarmsOf, tripOddsOf, waitAlarmOf, wordsOfTrip } from './trip.js'
 import { follow, setAwake } from './watch.js'
 
 // Free, for small sites that are not a business, one question per second at most. It gets the two towns and nothing else.
@@ -18,6 +18,7 @@ const ASK_MS = 5000 // what "¿Finalizar?" waits for the second tap
 const COARSE_KM = 5 // a place with a larger error, from the network and not from the GPS, says little of the road
 const NO_TOWNS = 'La lista de localidades todavía no cargó.'
 const REFUSED = 'El navegador no tiene permiso para usar la ubicación.'
+const LIMIT = 'Yunque calcula los rayos hasta una hora adelante. Si nace una tormenta cerca, esta respuesta cambia.'
 const PRIVATE = 'El origen y el destino se envían a OpenStreetMap. Yunque no los recibe ni los guarda.'
 const WORST = Object.keys(RISK)
 const NO_DATA = { image_utc: new Date(0).toISOString(), cells: [], frames: [{}] } // counts as very old data
@@ -332,9 +333,12 @@ export function tripPanel(page) {
     }
     const now = Date.now()
     const { route, points } = trip
-    storms = stormsOnWay(data, points, now, car?.off)
-    const lost = storms.kind === 'lost'
+    const seen = stormsOnWay(data, points, now, car?.off)
+    const lost = seen.kind === 'lost'
     onWay = lost ? [] : alertsOnWay(page.alerts(), points, now)
+    const calm = !lost && !onWay.length && page.alertsNote() === null && !isAbroad()
+    storms = freeOf(seen, calm)
+    const isFree = storms.kind === 'free'
     const wait = waiting(now)
     level = storms.kind === 'meet' ? 'red' : WORST.findLast((one) => one === wait?.level || onWay.some(({ alert }) => alert.level === one)) ?? ''
     page.draw(collection(linesOf(now)))
@@ -359,14 +363,13 @@ export function tripPanel(page) {
       words.append(line)
     }
     const top = Object.assign(element('div'), { className: 'head' })
-    top.append(tileOf(head || met.length ? 'bolt' : 'car', head ? head.level : storms.kind === 'meet' && 'red'), words, change)
+    top.append(tileOf(head || met.length ? 'bolt' : isFree ? 'check' : 'car', head ? head.level : isFree ? 'none' : storms.kind === 'meet' && 'red'), words, change)
 
     const odds = head ? head.odds : tripOddsOf(storms, now)
-    const calm = !lost && !onWay.length && page.alertsNote() === null && !isAbroad()
     const more = Object.assign(element('div'), { className: 'odds' })
     more.append(...[odds && element('span', odds), buttonOf('Ver en el mapa', () => page.go(car ? ahead() : route.geometry.coordinates, Boolean(car)))].filter(Boolean))
     const full = Object.assign(element('div'), { className: 'full', hidden: !unfolded })
-    full.append(...[!lost && eventsOf(now), calm && element('p', noAlertsOf(false, 'en el camino')), more].filter(Boolean))
+    full.append(...[!lost && eventsOf(now), calm && element('p', isFree ? LIMIT : noAlertsOf(false, 'en el camino')), more].filter(Boolean))
     const unfold = buttonOf('Más datos', () => {
       unfolded = !unfolded
       full.hidden = !unfolded
@@ -376,7 +379,7 @@ export function tripPanel(page) {
     const acts = Object.assign(element('div'), { className: 'acts' })
     // The button to leave only calls where no storm is seen.
     if (stop) acts.append(buttonOf('Dejar de seguir', () => finish()))
-    else if (canFollow(storms, points, now)) acts.append(buttonOf('Seguir con GPS', start, { className: storms.kind === 'clear' ? 'primary' : '', sign: 'here' }))
+    else if (canFollow(storms, points, now)) acts.append(buttonOf('Seguir con GPS', start, { className: isFree || storms.kind === 'clear' ? 'primary' : '', sign: 'here' }))
     acts.append(buttonOf(asking ? '¿Finalizar?' : 'Finalizar', () => end(true), { className: asking ? 'sure' : 'quiet', ariaLabel: asking ? '¿Finalizar el viaje?' : 'Finalizar el viaje' }), unfold)
 
     const answer = [top, ...(lost ? [] : alertLines()), stop && page.loudButton(), full, acts, followed(now), page.credits()].filter(Boolean)

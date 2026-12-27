@@ -281,7 +281,8 @@ main { position: relative; flex: 1; min-height: 0; }
 .head .tile { flex: none; width: 36px; height: 36px; }
 .head .tile svg { width: 22px; height: 22px; }
 #trip-answer .tile:not([data-risk]) { box-shadow: inset 0 0 0 1px var(--line); }
-#trip-answer .tile[data-risk='red'] { color: #fff; }
+#trip-answer .tile:is([data-risk='red'], [data-risk='none']) { color: #fff; }
+#trip-answer .tile[data-risk='none'] { --risk: #1d7a4b; }
 [data-theme='relief'] #trip-answer .tile[data-risk='red'] { --risk: #d3261c; }
 .head button { position: relative; flex: none; display: grid; place-items: center; width: 36px; padding: 0; color: var(--move); }
 .head button svg { width: 19px; height: 19px; }

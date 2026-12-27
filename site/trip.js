@@ -9,6 +9,8 @@ const DAY = 24 * 60 * MIN
 const EVERY = 2 * MIN // between two places of the car: some 3 km
 const STEP = 10 * MIN // each flash counts once in this time, as in "Mi ciudad"
 const HORIZON = 60 // minutes after the image: later, half of the storms cannot be followed
+const FAR_KM = 300 // of the trips with no storm closer than this, nearly none met one later, see "A way free of storms" in the README
+const FAR_VIEW = 5 * 60 // minutes after the image: that was measured until here
 const LEAVING = 5 * MIN // the person may still be at home
 const JOIN = 10 * MIN // two dangers this close are one
 const DEGREE_KM = 111.2
@@ -115,10 +117,23 @@ function stretchesOf(points) {
   }, [])
 }
 
+/** The km from a road to the closest storm of the image, its cloud or its lightning. Infinity if there is none. */
+function closestTo(points, { cells, lightning }) {
+  const some = points.filter((_, i) => i % 4 === 0 || i === points.length - 1)
+  const storms = [...cells.flatMap(({ lat, lon, area }) => [[lat, lon], ...area]), ...lightning.map(([lon, lat]) => [lat, lon])]
+  return storms.reduce((least, [lat, lon]) => some.reduce((km, point) => (Math.abs(point.lat - lat) * DEGREE_KM >= km ? km : Math.min(km, distance(lat, lon, point.lat, point.lon))), least), Infinity)
+}
+
+/** If the image shows all that is around a place: past its edges, or too far south, a storm would not be seen. */
+function isSeenAround({ lat, lon }, { west, south, east, north }) {
+  const across = Math.cos((lat * Math.PI) / 180)
+  return lat >= SOUTH && Math.min(north - lat, lat - south, (lon - west) * across, (east - lon) * across) * DEGREE_KM >= FAR_KM
+}
+
 /**
  * The storms with lightning that the car could meet, as far as the latest image lets see, with the rule of "Mi ciudad":
  * see outlookOf in town.js. `stretches` are where it meets one, and `maybe` where the lightning is too little to say so.
- * `off` are the km from a car that is followed to the road.
+ * `off` are the km from a car that is followed to the road, and `km` those from the road to the closest storm when none is met.
  */
 export function stormsOnWay(data, points, now, off = 0) {
   const { image_utc: utc, cells, frames, lightning } = data
@@ -146,11 +161,16 @@ export function stormsOnWay(data, points, now, off = 0) {
   // Still close to it in the last place that can be seen, and the trip goes on: nobody knows until when.
   const found = stretchesOf(passed).map((stretch) => ({ ...stretch, cell: stretch.from.cell, open: stretch.to.at === last.at && last !== points.at(-1) }))
   const [met, maybe] = [found.filter(isMet), found.filter((stretch) => !isMet(stretch))]
-  return say(met.length ? 'meet' : maybe.length ? 'may' : 'clear', met, maybe)
+  if (found.length) return say(met.length ? 'meet' : 'may', met, maybe)
+  const km = closestTo(ahead, data)
+  return { ...say('clear'), km, isFar: km >= FAR_KM && ahead.every((point) => isSeenAround(point, data.bounds)) }
 }
 
+/** The answer for the whole trip instead of for an hour, if no storm is near any of it. `calm` is that the SMN has no alert on the way. */
+export const freeOf = (storms, calm) => (calm && storms.isFar ? { ...storms, kind: 'free', until: Date.parse(storms.utc) + FAR_VIEW * MIN } : storms)
+
 /** If the storms of the way can be told, until the hour that the answer gives. */
-export const canSee = ({ kind }) => ['clear', 'may', 'meet'].includes(kind)
+export const canSee = ({ kind }) => ['free', 'clear', 'may', 'meet'].includes(kind)
 
 /** How the road goes around one of its points, seen on the map: 0 is west to east, 1 rises to the east, 2 is south to north and 3 falls to the east. */
 function leanOf(points, i) {
@@ -212,8 +232,11 @@ export const alertsToTell = (onWay) => onWay.reduce((told, one) => {
 
 export const hourOf = (time) => clock(new Date(time).toISOString())
 
+/** `40 km`, `150 km`: how far a storm is, never better than it is known. */
+const farOf = (km) => `${km < 100 ? Math.max(10, Math.round(km / 10) * 10) : Math.round(km / 50) * 50} km`
+
 /** The answer in words: the title, and what to expect from it. */
-export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
+export function wordsOfTrip({ kind, until, utc, off, arrives, km }, points, now) {
   const [{ at: departs }] = points
   return {
     lost: () => [`El auto está a ${Math.round(off)} km de esta ruta`, 'Conviene calcular otra.'],
@@ -224,7 +247,8 @@ export function wordsOfTrip({ kind, until, utc, off, arrives }, points, now) {
     later: () => ['Todavía no se sabe si habrá tormentas', 'Conviene mirar poco antes de salir.'],
     meet: () => ['Riesgo de tormenta con rayos', departs >= now - LEAVING ? 'Conviene esperar.' : 'Conviene esperar bajo techo.'],
     may: () => ['Podrían llegar rayos al camino', 'Por ahora son pocos.'],
-    clear: () => [`No se ven tormentas con rayos hasta las ${hourOf(Math.min(until, arrives))}`, 'Puede nacer una: conviene volver a mirar.'],
+    clear: () => [`No se ven tormentas con rayos hasta las ${hourOf(Math.min(until, arrives))}`, km < FAR_KM ? `Hay una tormenta a unos ${farOf(km)}: conviene volver a mirar.` : 'Puede nacer una: conviene volver a mirar.'],
+    free: () => [`Sin tormentas en el camino${arrives > until ? ` hasta las ${hourOf(until)}` : ''}`, `${km < Infinity ? `La tormenta más cercana está a unos ${farOf(km)}` : 'No se ve ninguna en el mapa'}. Sin alertas del SMN.`],
   }[kind]()
 }
 
@@ -292,6 +316,6 @@ export function lengthOf({ duration, distance: metres, kmh }) {
 
 // Measured with invented trips over eight nights, see "The trip" in the README.
 export function tripOddsOf({ kind, stretches: [first] }, now) {
-  const times = { clear: '3 de cada 100', may: '5 de cada 10' }[kind] ?? (kind !== 'meet' ? null : first.from.at <= now + 2 * EVERY ? '9 de cada 10' : '8 de cada 10')
+  const times = { free: '2 de cada 100', clear: '4 de cada 100', may: '5 de cada 10' }[kind] ?? (kind !== 'meet' ? null : first.from.at <= now + 2 * EVERY ? '9 de cada 10' : '8 de cada 10')
   return times ? `En las pruebas, ${times} veces hubo rayos cerca.` : null
 }

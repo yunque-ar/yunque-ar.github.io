@@ -276,7 +276,7 @@ after the image, which leaves some 40 for the person. A stretch that reaches tha
 the storm may well go on. The alerts of the SMN count only where they are in force when the car goes through, and are told
 with their own hours, not those of the car.
 
-The road on the map is solid as far as the page can see, dashed from there on, and red where a storm is met. Beside it go the hours
+The road on the map is solid as far as the answer goes, dashed from there on, and red where a storm is met. Beside it go the hours
 (`signsOf`): when the car leaves and arrives, when it meets the storm, and from when on nobody knows. They are a layer of the map
 and not of the page, so that the names of the towns make room for them, and one that has no room is left out: the list has them
 all. Each one looks for the sides of the road, never the road itself. On a phone the answer goes at the foot, so that the road
@@ -306,13 +306,39 @@ Until 2026-12-26 the trip moved only the active cores, 15 km and some more aroun
 | 1, 8, 13, 18 and 22 December | 1,714 | 42% | 51% | 79% | 78% |
 | 7 October, 13 November and 23 December, kept apart | 915 | 34% | 48% | 86% | 78% |
 
-- Another 1 of 6 of those trips read that lightning may come, and 1 of 3 had no sign. The page never says that the way is
-  free, and tells until when it looks.
+- Another 1 of 6 of those trips read that lightning may come, and 1 of 3 had no sign. That is why the page tells until
+  when it looks, and says that the way has no storms only when none is near, see below.
 - Of the trips that met it 10 minutes or more after leaving, 44 and 42% had been told, and 40 and 31% before.
 - The numbers of the rule are those of the towns, not picked for the trips. In the nights apart the storms further on came
   true less often than before.
 - The hours hold: with 77% of the storms further on there was lightning within 10 minutes of the stretch that was told.
 - The trips were straight lines, not roads, and all of them on nights with storms.
+
+### A way free of storms
+
+With nothing on the way, "Puede nacer una: conviene volver a mirar" said the same with a storm at 20 km and with none in half of
+the country. These are the 16,868 trips of the same eight nights, all from 19 to 02 h, that got "None", by how far
+the closest storm of the image was from the road, its cloud or its lightning:
+
+| Closest storm | Trips | With lightning in the first hour | At any moment, up to 5 hours |
+|---|---|---|---|
+| Under 50 km | 8,124 | 6.8% | 37% |
+| 50 to 100 km | 2,456 | 1.3% | 14% |
+| 100 to 200 km | 3,265 | 0.6% | 5.9% |
+| 200 to 300 km | 1,854 | 0.1% | 0.9% |
+| 300 km or more | 1,169 | 0.1% | 0.2% |
+
+The last column counts only the trips that were still on the road one hour after the image. So from 300 km on (`freeOf`) the page
+answers "Sin tormentas en el camino" for the whole trip, up to 5 hours after the image, with how far the closest storm is. It
+also takes that the SMN has no alert on the way, that its alerts could be read, that both ends are in Argentina, and that the
+image shows those 300 km around all the road and none of it is south of 52° S. It says "without storms", not "clear": there may
+be clouds and rain. With a storm closer than that the answer is still for one hour, and tells how far it is.
+
+- Storms are born in the afternoon, and there is only one to measure with: 25 December from 14 to 20 h, only with the
+  lightning. With none within 300 km, 2.1% of 736 trips met it; from 200 to 300 km, 4.3% of 652. That is why "Más datos" says
+  2 of 100 and not 0.2%.
+- The limit was picked with these same nights, and no other was kept apart to try it.
+- 2 of the 987 long trips of the last row met lightning, both on the same night: few to tell 0.2% from 1%.
 
 ### Following it
 
