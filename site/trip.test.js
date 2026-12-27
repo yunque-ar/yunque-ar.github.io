@@ -103,7 +103,7 @@ test('over the road go the hours of the trip, of its storms and of what can be s
   assert.equal(storm[0], 'storm')
   assert.match(storm[1], /^17:\d\d$/)
   assert.ok(storm[2] > 10 && storm[2] < 40, `${storm[2]}`)
-  assert.deepEqual([limit[0], limit[1]], ['limit', '18:00 no se sabe'])
+  assert.deepEqual([limit[0], limit[1]], ['limit', '18:00\nno se sabe'])
   assert.ok(Math.abs(limit[2] - 75) < 5, `${limit[2]}`) // 45 minutes of road
   assert.deepEqual(ends.map(([kind, text]) => [kind, text]), [['end', '17:15'], ['end', '21:15']])
   // Little lightning is told apart from a storm.

@@ -13,7 +13,7 @@ const LOST = 'Esta celda ya no se distingue: pudo unirse a otra, dividirse, desh
 const ASK_TOWN = 'Mi ciudad o mi ruta'
 const TRIP_ZOOM = 9
 const STORM_RED = '#d3261c' // with white over it; the red of the alerts is too light for that
-const HOUR_PX = 96 // room beside a road for its hours
+const HOUR_PX = 80 // room beside a road for its hours
 const FIX_MAP = 'https://www.openstreetmap.org/fixthemap'
 const NO_AIRPORTS = 'No se pudieron leer los reportes de los aeropuertos.'
 const REFRESH_MS = 2 * 60 * 1000
@@ -444,8 +444,9 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
   if (hours) {
     // They hang to the side of a road that goes north or south, and over or under the others: see SIDES in mapstyle.js.
     const isTall = north - south > (east - west) * Math.cos((south * Math.PI) / 180)
-    padding.right += isTall ? HOUR_PX : HOUR_PX / 3
-    padding.bottom += HOUR_PX / 4
+    padding.right += isTall ? HOUR_PX : HOUR_PX / 2
+    padding.left += HOUR_PX / 3 // that of an end may hang to its left
+    padding.bottom += HOUR_PX / 3
   }
   map.fitBounds([[west, south], [east, north]], { padding, maxZoom, ...options })
 }

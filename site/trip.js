@@ -173,7 +173,7 @@ export function signsOf(storms, points, now, followed) {
   const sign = (point, kind, text = hourOf(point.at)) => ({ lon: point.lon, lat: point.lat, kind, text, lean: leanOf(points, points.indexOf(point)) })
   return [
     ...met.map(({ from }) => sign(from, stretches.length ? 'storm' : 'may')),
-    isCut && sign(points.findLast(({ at }) => at <= until), 'limit', `${hourOf(until)} no se sabe`),
+    isCut && sign(points.findLast(({ at }) => at <= until), 'limit', `${hourOf(until)}\nno se sabe`), // in two lines, or the edge of a phone cuts it
     !followed && !met.some(({ from }) => from.at === start.at) && sign(start, 'end'),
     sign(end, 'end'),
   ].filter(Boolean)

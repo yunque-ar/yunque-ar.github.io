@@ -366,7 +366,7 @@ test('"Seguir con GPS" calls only when no storm is seen, and is not there for an
 test('over the road goes until when it can be seen, and nothing more when nobody can say', async (t) => {
   mock.timers.enable({ apis: ['Date'], now: NOW })
   t.after(() => mock.timers.reset())
-  assert.deepEqual((await asked(weather())).hours(), ['18:00 no se sabe', '17:17', '21:17'])
+  assert.deepEqual((await asked(weather())).hours(), ['18:00\nno se sabe', '17:17', '21:17'])
   assert.deepEqual((await asked(null)).hours(), ['17:17', '21:17'])
 })
 

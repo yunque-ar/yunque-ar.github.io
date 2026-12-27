@@ -201,7 +201,7 @@ export function mapStyle(theme, cloudy = false, strength = 1) {
             1, besideRoad('top-left', 'bottom-right', 'left', 'top', 'right', 'bottom'),
             2, besideRoad('left', 'right', 'top-left', 'bottom-left', 'top-right', 'bottom-right'),
             besideRoad('bottom-left', 'top-right', 'left', 'bottom', 'right', 'top')],
-          'text-justify': 'auto', 'icon-image': ['match', ['get', 'what'], 'storm', 'tag-storm', 'tag'], 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 7, 3, 7],
+          'text-justify': 'center', 'icon-image': ['match', ['get', 'what'], 'storm', 'tag-storm', 'tag'], 'icon-text-fit': 'both', 'icon-text-fit-padding': [3, 7, 3, 7],
           'symbol-sort-key': ['get', 'order'],
         },
         paint: { 'text-color': ['match', ['get', 'what'], 'storm', '#ffffff', c.label] },
