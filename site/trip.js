@@ -117,11 +117,14 @@ function stretchesOf(points) {
   }, [])
 }
 
-/** The km from a road to the closest storm of the image, its cloud or its lightning. Infinity if there is none. */
+/** The km from a road to the closest storm of the image, its cloud or its lightning. Infinity if there is none. One flash alone is not a storm. */
 function closestTo(points, { cells, lightning }) {
   const some = points.filter((_, i) => i % 4 === 0 || i === points.length - 1)
-  const storms = [...cells.flatMap(({ lat, lon, area }) => [[lat, lon], ...area]), ...lightning.map(([lon, lat]) => [lat, lon])]
-  return storms.reduce((least, [lat, lon]) => some.reduce((km, point) => (Math.abs(point.lat - lat) * DEGREE_KM >= km ? km : Math.min(km, distance(lat, lon, point.lat, point.lon))), least), Infinity)
+  const kmTo = (lat, lon) => Math.min(...some.map((point) => distance(lat, lon, point.lat, point.lon)))
+  const clouds = cells.flatMap(({ lat, lon, area }) => [[lat, lon], ...area]).map(([lat, lon]) => kmTo(lat, lon))
+  const isStorm = ([lon, lat]) => lightningBy(lightning, { lat, lon }, 0, PASS_KM).reduce((sum, [, , count]) => sum + count, 0) > 1
+  const flashes = lightning.map((place) => ({ place, km: kmTo(place[1], place[0]) })).sort((x, y) => x.km - y.km)
+  return clouds.reduce((least, km) => Math.min(least, km), flashes.find(({ place }) => isStorm(place))?.km ?? Infinity)
 }
 
 /** If the image shows all that is around a place: past its edges, or too far south, a storm would not be seen. */

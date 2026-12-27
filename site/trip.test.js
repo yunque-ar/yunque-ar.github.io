@@ -192,8 +192,16 @@ test('the way is free of storms only when the closest one is far from all of it'
   // The cloud counts as much as its lightning, and each of them alone.
   assert.equal(freeBy([southOf(600, { area: [[place(200).lat - 1, place(200).lon]] })]).kind, 'clear')
   assert.equal(freeBy([southOf(280, { flashes: 0 })], { data: { lightning: [] } }).kind, 'clear')
-  assert.equal(freeBy([], { data: { lightning: [flashesAt(southOf(280), 1)] } }).kind, 'clear')
+  assert.equal(freeBy([], { data: { lightning: [flashesAt(southOf(280), 2)] } }).kind, 'clear')
   assert.deepEqual(wordsOfTrip(freeBy([]), points, NOW), ['Sin tormentas en el camino', 'No se ve ninguna en el mapa. Sin alertas del SMN.'])
+})
+
+test('one flash alone, far from any cloud of a storm, is not a storm', () => {
+  const lone = flashesAt(southOf(200), 1)
+  assert.match(wordsOfTrip(freeBy([southOf(600)], { data: { lightning: [lone, flashesAt(southOf(600), 90)] } }), points, NOW)[1], /^La tormenta más cercana está a unos 600 km/)
+  assert.match(wordsOfTrip(freeBy([], { data: { lightning: [lone] } }), points, NOW)[1], /^No se ve ninguna en el mapa/)
+  assert.equal(freeBy([], { data: { lightning: [lone, flashesAt(southOf(215), 1)] } }).kind, 'clear') // two, 15 km apart
+  assert.equal(freeBy([], { data: { lightning: [lone, flashesAt(southOf(225), 1)] } }).kind, 'free') // 25 km
 })
 
 test('nothing else may warn, and the image has to see around the whole way', () => {
