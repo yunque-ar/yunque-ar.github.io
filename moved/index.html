@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="es-AR">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Yunque se mudó</title>
+    <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'" />
+    <meta http-equiv="refresh" content="6; url=https://yunque-ar.pages.dev/" />
+    <meta name="description" content="Yunque, hacia dónde va cada tormenta, está ahora en yunque-ar.pages.dev." />
+    <meta name="theme-color" content="#17202a" />
+    <link rel="canonical" href="https://yunque-ar.pages.dev/" />
+    <link rel="icon" href="favicon.ico" sizes="32x32" />
+    <link rel="icon" href="icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="icon-180.png" />
+    <link rel="manifest" href="manifest.webmanifest" />
+    <meta property="og:url" content="https://yunque-ar.pages.dev/" />
+    <meta property="og:title" content="Yunque: hacia dónde va cada tormenta" />
+    <meta property="og:image" content="https://yunque-ar.pages.dev/share.jpg" />
+    <style>
+      :root { color-scheme: dark; --ink: #f1efe9; --muted: #b4c0cb; --line: #42525f; --move: #7fe3ff; }
+      * { box-sizing: border-box; margin: 0; }
+      body { min-height: 100vh; min-height: 100dvh; display: grid; place-items: center; padding: 1.5rem; background: #17202a; color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+      main { display: grid; justify-items: center; gap: 0.9rem; max-width: 22rem; text-align: center; }
+      /* The mark is the one of the page: site/index.html and site/style.css. */
+      main > svg { width: 100%; max-width: 19rem; margin-bottom: 0.6rem; }
+      .anvil { fill: #fff0c2; }
+      .top { fill: #ffc454; }
+      .tower { fill: #f0802c; }
+      .base { fill: #5d748c; }
+      .name svg { fill: none; stroke: var(--ink); stroke-width: 5.5; }
+      h1 { font-size: 1.5rem; line-height: 1.25; }
+      b { overflow-wrap: anywhere; }
+      .bar { width: 100%; height: 6px; overflow: hidden; border-radius: 3px; background: var(--line); }
+      .bar i { display: block; height: 100%; background: var(--move); transform-origin: left; animation: fill 6s linear both; }
+      @keyframes fill { from { transform: scaleX(0); } }
+      @media (prefers-reduced-motion: reduce) { .bar { display: none; } }
+      a { display: flex; align-items: center; justify-content: center; width: 100%; min-height: 2.75rem; border-radius: 8px; background: var(--move); color: #14161a; font-weight: 700; text-decoration: none; }
+      a:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+      .fine { color: var(--muted); font-size: 0.875rem; }
+    </style>
+  </head>
+  <body>
+    <main>
+      <svg viewBox="0 0 248 64" role="img" aria-label="Yunque">
+        <path class="anvil" d="M2 14.500C2 9.500 7 7.500 13 7.500H246C200 10 120 17 70 18.500C56 19 47 23 42 31H24C20 24 2 23 2 14.500Z" />
+        <g class="top"><circle cx="27" cy="26" r="7.5" /><circle cx="37" cy="24" r="8" /><circle cx="33" cy="33" r="11" /></g>
+        <g class="tower"><circle cx="18" cy="42" r="8" /><circle cx="28" cy="37" r="8.5" /><circle cx="41" cy="36" r="9" /><circle cx="50" cy="43" r="7" /><path d="M18 42h32v14H18z" /></g>
+        <g class="base"><circle cx="5" cy="56" r="8.5" /><circle cx="15" cy="52" r="8" /><circle cx="27" cy="49" r="9" /><circle cx="40" cy="51" r="8" /><circle cx="51" cy="53" r="7.5" /><circle cx="60" cy="58" r="7" /><path d="M-4 53h68v14H-4z" /></g>
+        <g class="name">
+          <svg x="78" y="22" width="20" height="22"><path d="M1.5-3 10 12 18.500-3M10 11V22" /></svg>
+          <svg x="104.5" y="22" width="20" height="22"><path d="M2.75 0V12a7.25 7.250 0 0 0 14.5 0V0" /></svg>
+          <svg x="131" y="22" width="20" height="22"><path d="M2.75 22V-1M2.75 0 17.25 22M17.250 23V0" /></svg>
+          <svg x="157.5" y="22" width="20" height="22"><path d="M10 2.750a7.250 7.250 0 0 1 7.250 7.250v2a7.250 7.250 0 0 1-14.500 0v-2A7.250 7.250 0 0 1 10 2.750ZM11 13l9 9.500" /></svg>
+          <svg x="184" y="22" width="20" height="22"><path d="M2.75 0V12a7.25 7.250 0 0 0 14.500 0V0" /></svg>
+          <svg x="210.5" y="22" width="20" height="22"><path d="M19 2.750H2.750V19.250H19M3 11H17" /></svg>
+        </g>
+      </svg>
+      <h1>Yunque se mudó</h1>
+      <p>La dirección nueva es <b>yunque-ar.pages.dev</b>. Se abre sola en unos segundos.</p>
+      <div class="bar" aria-hidden="true"><i></i></div>
+      <a href="https://yunque-ar.pages.dev/">Ir ahora</a>
+      <p class="fine">El mapa, "Mi lugar" y "Mi ruta" siguen gratis. Hay que volver a elegir el lugar una vez. Quien la tenía instalada puede instalar la nueva.</p>
+    </main>
+  </body>
+</html>

@@ -26,6 +26,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | `yunque/metar.py` | Reads the reports and forecasts of the airports |
 | `yunque/alerts.py` | Reads the storm alerts of the SMN |
 | `yunque/run.py` | One complete run. It continues from the last published `data/cells.json` and catches up on missed images |
+| `moved/` | What is published now: the page moved to https://yunque-ar.pages.dev, that reads `data/` from here |
 | `site/` | The page: MapLibre (vendored) over two maps drawn in `site/mapstyle.js`, grey and light with relief |
 | `scripts/cities.py` | Writes `site/cities.json`, the names of the cities |
 | `scripts/land.py` | Writes `yunque/land.png` from the land mask of GFS |

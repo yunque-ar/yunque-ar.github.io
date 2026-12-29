@@ -466,3 +466,13 @@ def test_the_images_published_before_there_were_clouds_are_kept(tmp_path):
     assert execute(tmp_path / "new", NOON + timedelta(minutes=10), Bucket()) == 1
     frames = read(tmp_path / "new")["frames"]
     assert len(frames) == run.FRAMES and [bool(f.get("clouds")) for f in frames] == [False] * 11 + [True]
+
+
+def test_the_old_address_tells_the_new_one_and_keeps_the_data(tmp_path):
+    (tmp_path / "data").mkdir()
+    (tmp_path / "data" / "cells.json").write_text("{}")
+    run.publish_site(tmp_path, run.MOVED)
+    page = (tmp_path / "index.html").read_text("utf-8")
+    assert 'content="6; url=https://yunque-ar.pages.dev/"' in page
+    assert '<a href="https://yunque-ar.pages.dev/">' in page
+    assert (tmp_path / "data" / "cells.json").exists() and not (tmp_path / "app.js").exists()

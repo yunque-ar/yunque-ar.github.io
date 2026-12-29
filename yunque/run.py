@@ -33,6 +33,8 @@ MARGINS_KM = {"30": 41, "60": 69}
 BOUNDS = {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH}
 
 SITE = Path(__file__).parent.parent / "site"
+# What is published now: the page is at https://yunque-ar.pages.dev, that reads data/ from here.
+MOVED = SITE.parent / "moved"
 FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z(-clouds)?\.webp")
 
 
@@ -295,7 +297,7 @@ def main() -> int:
         log.error("%s", error)
         return 1
     alerts.update(args.out / "data" / "alerts.json", datetime.now(UTC))
-    publish_site(args.out)
+    publish_site(args.out, MOVED)
     log.info("%d new images", added)
     return 0
 
