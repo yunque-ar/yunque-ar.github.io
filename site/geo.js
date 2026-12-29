@@ -11,6 +11,7 @@ const OWN_CORE_KM = 30 // two crowds of lightning of one cell are at least this 
 const KNOWN_PEOPLE = 5000 // a town that people of other towns know
 const KNOWN_KM = 60 // a known town this close is told instead of a nearer hamlet
 const FAR_KM = 150
+const SCALE_DEG = 6 // farther than this in latitude, the heights of a colour are not the same
 const PAST_C = 5 // this much colder than the tropopause, the top has most probably gone through it
 export const COUNTRIES = { BO: 'Bolivia', BR: 'Brasil', CL: 'Chile', PE: 'Perú', PY: 'Paraguay', UY: 'Uruguay' }
 
@@ -106,21 +107,37 @@ export function flashesOf({ flashes, flash_trend: trend }, expired = false) {
 /** The top is past the ceiling of most storms. A cloud that cold without flashes is not a storm, and stays moderate. */
 export const isPast = (cell) => cell.tropopause_c != null && cell.level === 'intense' && cell.top_c <= cell.tropopause_c - PAST_C
 
-/** How high the cloud reaches, to half a kilometre: the estimate of NOAA is not finer. Null when there is nothing to say. */
+/** `14,5 km`, to half a kilometre: the estimate of NOAA is not finer. Empty when it is not known. */
+export const heightText = (km) => (km == null ? '' : `${NUMBER.format(Math.round(km * 2) / 2)} km`)
+
+/** Kilometres where each colour starts for the storms in view, by their middle latitude, or for the middle of the map. Null if not known. */
+export function scaleAt(scale, lats, centre) {
+  const lat = lats.toSorted((a, b) => a - b)[Math.floor(lats.length / 2)] ?? centre
+  const away = ([middle]) => Math.abs(middle - lat)
+  const [near] = (scale ?? []).toSorted((a, b) => away(a) - away(b))
+  return near && away(near) <= SCALE_DEG ? near.slice(1) : null
+}
+
+/** How high the cloud reaches. Null when there is nothing to say. */
 export function heightOf(cell, expired = false) {
-  const height = cell.height_km != null && `${expired ? 'llegaba' : 'llega'} a unos ${NUMBER.format(Math.round(cell.height_km * 2) / 2)} km de altura`
+  const height = cell.height_km != null && `${expired ? 'llegaba' : 'llega'} a unos ${heightText(cell.height_km)} de altura`
   const past = isPast(cell) && `${expired ? 'superaba' : 'supera'} el techo habitual de las tormentas`
   return height || past ? `La nube ${[height, past].filter(Boolean).join(': ')}` : null
 }
 
-/** What the card says about a cell, each fact with its icon. The first two are always in view. */
+/** Only lightning tells a storm from any other high cloud: the infrared alone cannot. Null without data of it. */
+const kindOf = ({ flashes }) => (flashes == null ? null : isQuiet(flashes) ? 'Nube alta sin rayos: puede no ser tormenta' : 'Cumulonimbus: nube de tormenta')
+
+/** What the card says about a cell, each fact with its icon. The course, the flashes and the kind of cloud are always in view. */
 export function factsOf(cell, expired = false) {
   const [, movement, trend] = describe(cell, expired)
   const height = heightOf(cell, expired)
+  const kind = kindOf(cell)
   const course = isMoving(cell) ? { icon: 'arrow', turn: cell.bearing_deg } : { icon: 'dot' }
   return [
     { ...course, tone: 'move', text: movement },
     { icon: 'bolt', tone: 'flash', text: flashesOf(cell, expired) },
+    kind && { icon: 'cloud', tone: 'plain', text: kind },
     height && { icon: 'height', tone: 'level', text: height },
     trend && { icon: TREND_ICONS[cell.trend], tone: 'level', text: trend },
   ].filter(Boolean)
@@ -177,7 +194,7 @@ export const coresOf = (cores) => (cores ? `${cores.length} núcleo${cores.lengt
 export function positionsAt(cells, utc) {
   return cells.flatMap((cell) => {
     const point = seenAt(cell, utc)
-    return point ? [{ cell, lat: point[1], lon: point[2], flashes: point[6] }] : []
+    return point ? [{ cell, lat: point[1], lon: point[2], flashes: point[6], height: point[8] }] : []
   })
 }
 

@@ -23,6 +23,11 @@
   --small: 0.8125rem;
   --control: 8px;
   --button: 36px;
+  /* What a cloud is painted with, from the lowest to the highest: STEPS in yunque/render.py. */
+  --low: #a9b4c0;
+  --step-1: #b8502f;
+  --step-2: #f59a35;
+  --step-3: #ffeeb0;
   --surface: 12px;
   --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
 }
@@ -186,10 +191,16 @@ h1 { align-self: end; min-width: 25.5rem; }
 #moderate { --dot: 0.45rem; }
 #strong { --dot: 0.6rem; }
 #intense { --dot: 0.75rem; }
-/* Same colours as RAMP in yunque/render.py, by thirds: −52, −60, −70 and −90 °C. */
-.ramp { height: 8px; margin: 0.25rem 0 0.2rem; border-radius: 4px; background: linear-gradient(90deg, #b04430, #f0802c 33.3%, #ffc454 66.6%, #ffecaa 83%, #fff); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
-.limits li:last-child { grid-area: 1 / 3; text-align: right; }
-.limits li:nth-child(3) { grid-area: 1 / 3; }
+/* By thirds, from −52, −60 and −68 °C: LIMITS_C in yunque/height.py. */
+.ramp { height: 8px; margin: 0.25rem 0 0.2rem; border-radius: 4px; background: linear-gradient(90deg, var(--step-1) 33.3%, var(--step-2) 0 66.6%, var(--step-3) 0); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+.limits li:last-child { grid-column: 3; }
+
+/* The height of each colour, always in view. Each number is at the border where its colour starts. */
+#ruler { position: absolute; z-index: 1; top: calc(var(--button) + 28px); left: max(10px, env(safe-area-inset-left)); padding: 0.4rem 0.5rem 0.45rem; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); font-size: 0.75rem; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+#ruler figcaption { margin-bottom: 0.4rem; font-weight: 700; }
+#ruler ol { padding: 0.875rem 0 0.875rem 1.1rem; background: linear-gradient(var(--step-3) 25%, var(--step-2) 0 50%, var(--step-1) 0 75%, var(--low) 0) 0 / 0.75rem no-repeat; list-style: none; }
+#ruler li { display: grid; align-items: center; height: 1.75rem; }
+.cloudy #ruler, main:has(#notice:not([hidden])) #ruler { display: none; }
 
 /* The view of the clouds has a scale of its own, from the land of each map to its clouds: see `cloud` in site/mapstyle.js. */
 .cover { height: 8px; border-radius: 4px; background: linear-gradient(90deg, #44484e, #f6f2eb); box-shadow: inset 0 0 0 1px rgb(128 128 128 / 0.5); }
@@ -569,7 +580,7 @@ nav { display: flex; gap: 0.5rem; }
   .ramp, #legend .limits { grid-column: 3; }
   #cores { grid-column: 4; }
 }
-@media (max-width: 56.25em) { .limits li:is(:nth-child(2), :nth-child(3)) { display: none; } } /* only the ends fit */
+@media (max-width: 56.25em) { .limits li:nth-child(2) { display: none; } } /* only the ends fit */
 @media (max-width: 45em) {
   :root { --edge: max(0.75rem, env(safe-area-inset-left), env(safe-area-inset-right)); }
   #status { font-size: 0.75rem; }
@@ -727,7 +738,7 @@ nav { display: flex; gap: 0.5rem; }
     --ground: Canvas; --panel: Canvas; --raised: Canvas; --ink: CanvasText; --muted: CanvasText; --invert: 0;
     --move: Highlight; --on-move: HighlightText; --flash: CanvasText; --on-flash: Canvas;
   }
-  #alarm, .pin.car, .events ::before, .primary, .ramp, .cover, .tile, #slider, #strength, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, :is(h2, h3)[data-level]::before, [data-level] > h2::before { forced-color-adjust: none; }
+  #alarm, .pin.car, .events ::before, .primary, .ramp, #ruler, .cover, .tile, #slider, #strength, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, :is(h2, h3)[data-level]::before, [data-level] > h2::before { forced-color-adjust: none; }
   .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: none; } /* the library brings its own for this */
 }
 @media (forced-colors: active) and (prefers-color-scheme: dark) { :root, [data-theme] { --invert: 1; } }

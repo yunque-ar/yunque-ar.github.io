@@ -14,7 +14,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 |---|---|
 | `yunque/goes.py` | Finds and downloads the images, crops Argentina, converts to °C, satellite grid to latitude and longitude |
 | `yunque/glm.py` | Reads the flashes seen by the satellite in the 10 minutes that each image takes |
-| `yunque/height.py` | Reads the height of the cloud tops worked out by NOAA (ACHA) |
+| `yunque/height.py` | Reads the height of the cloud tops worked out by NOAA (ACHA), and tells it for each colour of the picture |
 | `yunque/clouds.py` | Reads how likely a cloud is at each pixel, worked out by NOAA (ACM) |
 | `yunque/gfs.py` | Reads single fields of the GFS weather model of NOAA, a few tens of KB of files of 40 MB |
 | `yunque/tropopause.py` | How cold the tropopause of the day is at each place, and the usual one of each month if it is missing |
@@ -154,6 +154,37 @@ Measured on 281 cells of 17 images, from January to December of 2026:
 
 Without the model, a table by latitude and month gives the usual tropopause. Its error was 4 °C on average, which changes
 the level of one storm in four, so it is only a spare part.
+
+## The colours and the height
+
+The picture has three flat steps for what may be a storm, and greys for what is lower. A smooth scale does not let the eye
+tell one height from another. Each step starts at a temperature, because the temperature has pixels of 2 km and the height
+of NOAA has them of 10 km: painted with the height, the picture was made of blocks.
+
+| Colour | From | Why |
+|---|---|---|
+| Brick | −52 °C | where a cell starts; the classic limit of the cold core of a large storm system |
+| Orange | −60 °C | near the −63 °C of studies of the storms of this region |
+| Cream | −68 °C | near the tropopause of the summer in the north and the centre; no study was found that uses it |
+
+The bar over the map and the numbers beside the storms with lightning tell the kilometres:
+
+- The same temperature is not the same height: −52 °C was at 12.5 km between 24 and 34° S and at 9.8 km between 48 and
+  52° S in the same image. So `scale_km` has the heights for each 4 degrees of latitude, and the bar follows the storms in view.
+- Each band has one measured number, the height of −52 °C, worked out with all its pixels from −50 to −72 °C and 7 °C per
+  kilometre. Over 4 images of 2026 (28 July, 12 November, 23 and 29 December) the three limits were 0.15 km (median) away
+  from the height of NOAA for the same image, and one in ten 0.7 km or more. The height of the tropopause in GFS was also
+  tried for the storms: its error was 0.2 to 0.9 km (median), against 0.1 to 0.3 km.
+- That is how well it agrees with NOAA, not how well it knows the real height. In thick clouds the infrared falls short by
+  [some 1 km, and 2 km in the highest](https://misr.jpl.nasa.gov/media/documents/sherwood2004.pdf), or by
+  [1.6 ± 1.3 km](https://prod.satcorps.smce.nasa.gov/calipso_cloudsat/pub/journal/Minnis.etal.GRL.08.pdf). Nothing is added
+  for it, because those studies are of other methods: the help says that the real top can be higher. The 7 °C per kilometre
+  is close to the [7.3 measured over the tops of storms](https://repository.library.noaa.gov/view/noaa/64880/noaa_64880_DS1.pdf).
+- A storm is never told lower than its colour: a small top is lost in the pixels of 10 km. One of −64 °C had 11.5 km.
+- The colour alone does not say that a cloud is a storm:
+  [no method with only the infrared reached 75% of right answers](https://amt.copernicus.org/articles/18/2721/2025/amt-18-2721-2025.pdf).
+  So only the cells with lightning have their height on the map, and only their card says cumulonimbus. The card of the
+  others says that it may not be a storm.
 
 ## The sea
 

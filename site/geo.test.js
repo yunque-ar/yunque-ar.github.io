@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, strayCoresOf, thenOf } from './geo.js'
+import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, heightText, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, strayCoresOf, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
   trend: 'cooling', bearing_deg: 90, speed_kmh: 45, flashes: 532, flash_trend: 'rising',
-  track: [['2026-12-22T22:40:00Z', -31, -64.08, -70, -31.1, -64.2, 0], ['2026-12-22T22:50:00Z', -31, -64, -72.4, -31.1, -64.1, 532]],
+  track: [['2026-12-22T22:40:00Z', -31, -64.08, -70, -31.1, -64.2, 0, true, 12.4], ['2026-12-22T22:50:00Z', -31, -64, -72.4, -31.1, -64.1, 532]],
 }
 
 test('destination travels the distance in the given direction', () => {
@@ -76,8 +76,21 @@ test('cells per level', () => {
   assert.deepEqual(countByLevel([cell, cell, { ...cell, level: 'strong' }]), { intense: 2, strong: 1, moderate: 0 })
 })
 
+test('a height is told to half a kilometre, and only when there is one', () => {
+  assert.deepEqual([12.4, 14, 15.8, null, undefined].map(heightText), ['12,5 km', '14 km', '16 km', '', ''])
+})
+
+test('the scale of heights is the one of the latitude of the storms in view', () => {
+  const scale = [[-46, 9.9, 11, 12.1], [-34, 12.3, 13.5, 14.6], [-30, 12.4, 13.5, 14.6]]
+  assert.deepEqual(scaleAt(scale, [-26, -31, -29], -50), [12.4, 13.5, 14.6])
+  assert.deepEqual(scaleAt(scale, [], -47), [9.9, 11, 12.1]) // without storms, the middle of the map
+  assert.equal(scaleAt(scale, [], -22), null) // too far to say
+  assert.equal(scaleAt([], [-30], -30), null)
+  assert.equal(scaleAt(undefined, [-30], -30), null) // data of an earlier version
+})
+
 test('positions of an earlier image come from the track', () => {
-  assert.deepEqual(positionsAt([cell], '2026-12-22T22:40:00Z'), [{ cell, lat: -31, lon: -64.08, flashes: 0 }])
+  assert.deepEqual(positionsAt([cell], '2026-12-22T22:40:00Z'), [{ cell, lat: -31, lon: -64.08, flashes: 0, height: 12.4 }])
   assert.deepEqual(positionsAt([cell], '2026-12-22T22:30:00Z'), [])
 })
 
@@ -232,9 +245,9 @@ test('a cloud past the tropopause says so in plain words, and only with a clear 
 test('a card tells its facts in plain words, the course and the flashes first', () => {
   const storm = { ...cell, level: 'intense', speed_kmh: 49, bearing_deg: 90, trend: 'warming', flashes: 12, flash_trend: 'steady', height_km: 16.8 }
   const facts = factsOf(storm)
-  assert.deepEqual(facts.map(({ icon }) => icon), ['arrow', 'bolt', 'height', 'down'])
+  assert.deepEqual(facts.map(({ icon }) => icon), ['arrow', 'bolt', 'cloud', 'height', 'down'])
   assert.deepEqual(facts.map(({ text }) => text), [
-    'Va al este a 49 km/h', '12 rayos en 10 min, estable', 'La nube llega a unos 17 km de altura', 'Puede estar debilitándose: la nube pierde altura',
+    'Va al este a 49 km/h', '12 rayos en 10 min, estable', 'Cumulonimbus: nube de tormenta', 'La nube llega a unos 17 km de altura', 'Puede estar debilitándose: la nube pierde altura',
   ])
   assert.equal(facts[0].turn, 90)
   for (const { text } of facts) assert.doesNotMatch(text, /NOAA|GOES|°C|tropopausa/)
@@ -244,7 +257,7 @@ test('a card says nothing about what it does not know', () => {
   const fresh = factsOf({ ...cell, speed_kmh: null, bearing_deg: null, trend: null, flashes: null, height_km: null })
   assert.deepEqual(fresh.map(({ icon, text }) => [icon, text]), [['dot', 'Recién detectada: todavía sin rumbo'], ['bolt', 'Sin datos de rayos']])
   const old = factsOf({ ...cell, speed_kmh: 49, bearing_deg: 90, trend: 'cooling', flashes: 0, height_km: 12 }, true)
-  assert.deepEqual(old.map(({ text }) => text), ['Iba al este a 49 km/h', 'Sin rayos detectados', 'La nube llegaba a unos 12 km de altura'])
+  assert.deepEqual(old.map(({ text }) => text), ['Iba al este a 49 km/h', 'Sin rayos detectados', 'Nube alta sin rayos: puede no ser tormenta', 'La nube llegaba a unos 12 km de altura'])
 })
 
 test('a cloud without flashes that seems to go over 100 km/h gets no course', () => {

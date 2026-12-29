@@ -23,7 +23,7 @@ from yunque import alerts, cells, clouds, glm, goes, height, metar, motion, rend
 log = logging.getLogger("yunque")
 
 # Raise it when a change moves the cells or the lines: the last 2 hours are then worked out again.
-METHOD = 5
+METHOD = 6
 FRAMES = 12
 KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
@@ -178,6 +178,7 @@ def run(
     flashes_of = cache(lambda start: _flashes(start, flashes))  # each image looks at those before it too
     drawn: dict[str, bytes] = {}
     added = 0
+    scale: list[list[float]] = []  # the height of each colour in the latest image
     outside = None  # flashes far from every cell in the latest image
     courses: list[dict] = []  # of the active cores of the latest image
     for key in new:
@@ -191,7 +192,10 @@ def run(
             seen, *past = pool.map(flashes_of, starts)
         before = [(m / 60, f) for m, f in zip(motion.BACK_MIN, past, strict=True) if f is not None]
         guide = None if seen is None else motion.guide(seen, before, wind)
-        found = cells.detect(image, seen, places, _heights(image, heights), tropopause_c)
+        metres = _heights(image, heights)
+        scale = [] if metres is None else height.scale(image, metres)
+        tops = None if metres is None else height.agree(image, metres, scale)
+        found = cells.detect(image, seen, places, tops, tropopause_c)
         outside = None if seen is None else len(seen) - sum(c.flashes or 0 for c in found)
         state = tracks.update(state, found, image.utc, guide)
         name = f"frames/{image.utc:%Y%m%dT%H%MZ}"
@@ -226,6 +230,7 @@ def run(
         "bounds": BOUNDS,
         "frames": frames,
         "margins_km": MARGINS_KM,
+        "scale_km": scale,
         "flashes_outside": outside,
         "airports": None if reports is None else [a for a in reports if matters(a)],
         "cores": courses,  # in the order of the lines of the last frame

@@ -35,6 +35,7 @@ class Point:
     spot: tuple[float, float]  # the point on the map: where its lightning crowds, or its highest top
     flashes: int | None = None
     electric: bool = False  # which of the two the spot is
+    height_km: float | None = None
 
 
 @dataclass(frozen=True)
@@ -153,7 +154,7 @@ def _point(cell: Cell, utc: datetime, expected: tuple[float, float] | None = Non
     """
     spots = cell.crowds or cell.peaks or ((cell.lat, cell.lon),)
     spot = min(spots, key=lambda p: distance_km(*expected, *p)) if expected else spots[0]
-    return Point(utc, cell.lat, cell.lon, cell.top_c, spot, cell.flashes, bool(cell.crowds))
+    return Point(utc, cell.lat, cell.lon, cell.top_c, spot, cell.flashes, bool(cell.crowds), cell.height_km)
 
 
 def _course(point: Point, guide: Guide | None) -> tuple[float, float] | None:
@@ -240,10 +241,11 @@ def to_json(state: State) -> dict:
                 "speed_kmh": t.speed_kmh,
                 "airports": t.cell.airports,
                 "area": t.cell.area,
-                # The point, the temperature of the highest top, the centre of the cell, its flashes, and
-                # whether the point is where they crowd.
+                # The point, the temperature of the highest top, the centre of the cell, its flashes,
+                # whether the point is where they crowd, and its height.
                 "track": [
-                    [iso(p.utc), *p.spot, p.top_c, p.lat, p.lon, p.flashes, p.electric] for p in t.points
+                    [iso(p.utc), *p.spot, p.top_c, p.lat, p.lon, p.flashes, p.electric, p.height_km]
+                    for p in t.points
                 ],
             }
             for t in state.tracks
@@ -253,8 +255,8 @@ def to_json(state: State) -> dict:
 
 def _points(track: list) -> tuple[Point, ...]:
     return tuple(
-        Point(datetime.fromisoformat(utc), lat, lon, top, (spot_lat, spot_lon), flashes, electric)
-        for utc, spot_lat, spot_lon, top, lat, lon, flashes, electric in track
+        Point(datetime.fromisoformat(utc), lat, lon, top, (spot_lat, spot_lon), flashes, electric, km)
+        for utc, spot_lat, spot_lon, top, lat, lon, flashes, electric, km in track
     )
 
 

@@ -52,9 +52,19 @@ def test_the_view_of_the_whole_country_takes_in_the_south_of_brazil():
         assert west < lon < east and south < lat < north
 
 
-def test_colder_tops_get_another_colour():
-    colours = {tuple(render.colour(np.array([t]))[0]) for t in (-55, -65, -75)}
-    assert len(colours) == 3
+def test_the_colours_of_a_storm_are_flat_steps():
+    steps = [render.colour(np.array(t))[:, :3] for t in ((-53, -59.9), (-61, -67.9), (-69, -95))]
+    assert all((step[0] == step[1]).all() for step in steps)
+    assert len({tuple(step[0]) for step in steps}) == 3
+    low, high = render.colour(np.array([-20, -51]))[:, :3].astype(int)
+    assert np.ptp(low) < 30 > np.ptp(high) and high.sum() > low.sum()  # greys, lighter the higher
+
+
+def test_the_scale_of_the_page_has_the_colours_of_the_picture():
+    style = (Path(__file__).parent.parent / "site" / "style.css").read_text("utf-8")
+    for name, top in zip(("low", "step-1", "step-2", "step-3"), (-41, -56, -64, -80), strict=True):
+        shown = bytes.fromhex(re.search(rf"--{name}: #(\w{{6}});", style)[1])
+        assert np.abs(render.colour(np.array([top]))[0, :3].astype(int) - list(shown)).max() <= 4, name
 
 
 def test_the_picture_fades_out_at_the_edge_of_the_area():

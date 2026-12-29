@@ -189,6 +189,16 @@ export function mapStyle(theme, cloudy = false, strength = 1) {
         },
         paint: { 'icon-opacity': dimmed(1) },
       },
+      // How high each storm reaches, without a touch: over the names, and under the hours of a trip and the alerts.
+      {
+        id: 'cell-height', type: 'symbol', source: 'cells', filter: ['!', ['get', 'quiet']],
+        layout: {
+          'text-field': ['get', 'height'], 'text-font': ['Noto Sans Bold'], 'text-size': ['interpolate', ['linear'], ['zoom'], 4, 12, 7, 15],
+          'text-variable-anchor': ['bottom', 'right', 'top', 'left'], 'text-radial-offset': 1.2, 'text-padding': 1,
+          'symbol-sort-key': byLevel(0, 1, 2),
+        },
+        paint: { 'text-color': c.label, 'text-halo-color': c.halo, 'text-halo-width': 2.2 },
+      },
       // The hours of a trip, over the names, which make room for them. The danger gets its place first.
       {
         id: 'trip-hour', type: 'symbol', source: 'trip', filter: ['==', ['get', 'kind'], 'hour'],

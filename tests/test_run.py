@@ -335,8 +335,11 @@ def test_the_height_is_published_and_the_map_goes_on_without_it(tmp_path):
 
     execute(tmp_path, NOON, Bucket())
     assert read(tmp_path)["cells"][0]["height_km"] == 14.0
+    assert read(tmp_path)["scale_km"] == [[-30.0, 12.1, 13.3, 14.4]]
     execute(tmp_path, NOON + timedelta(minutes=10), Bucket(), heights=broken)
-    assert read(tmp_path)["cells"][0]["height_km"] is None
+    after = read(tmp_path)
+    assert after["cells"][0]["height_km"] is None and after["scale_km"] == []
+    assert [point[8] for point in after["cells"][0]["track"][-2:]] == [14.0, None]  # each image has its own
 
 
 def test_each_frame_has_the_outline_of_its_own_cores(tmp_path):

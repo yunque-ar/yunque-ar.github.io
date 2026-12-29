@@ -8,6 +8,7 @@ from PIL import Image as Picture
 from scipy.ndimage import gaussian_filter, map_coordinates
 
 from yunque import goes
+from yunque.height import LIMITS_C
 
 WIDTH = 1692  # 58 pixels per degree, finer than the satellite, for smooth edges when the map is enlarged
 FADE = 40  # map pixels over which the picture fades out at the edge of the area
@@ -20,18 +21,22 @@ CLOUD_TONES = 16  # about 350 KB a picture
 LOW_M = 1500.0  # the usual height of a low cloud over Argentina; placed as a storm, it would be 10 km off
 LOW_TONE = 0.66  # the height only gives them relief: fog covers the sky as much as a storm
 
-# Cloud top temperature (C), red, green, blue, opacity. The scale in site/style.css repeats the cold half.
+# Three flat steps for what may be a storm, from the limits of `height`: in a smooth scale
+# the eye cannot tell one height from another. site/style.css repeats the colours.
+STEPS = ((184, 80, 47), (245, 154, 53), (255, 238, 176))
+EDGE_C = 0.8  # so that the steps are not jagged
+# Cloud top temperature (C), red, green, blue, opacity. What is lower is grey, lighter the higher.
 RAMP = np.array(
     [
-        (-90, 255, 255, 255, 255),
-        (-80, 255, 236, 170, 250),
-        (-70, 255, 196, 84, 245),
-        (-60, 240, 128, 44, 240),
-        (-52, 176, 68, 48, 235),
-        (-51.9, 196, 204, 216, 215),
-        (-30, 142, 152, 168, 165),
-        (-5, 90, 100, 118, 60),
-        (8, 70, 80, 98, 0),
+        *(
+            (top, *rgb, 238)
+            for rgb, start, end in reversed(list(zip(STEPS, LIMITS_C, (*LIMITS_C[1:], -110), strict=True)))
+            for top in (end + 0.01, start - EDGE_C)
+        ),
+        (LIMITS_C[0], 195, 204, 214, 200),
+        (-30, 139, 150, 163, 150),
+        (-5, 139, 150, 163, 50),
+        (8, 139, 150, 163, 0),
     ],
     dtype=float,
 )

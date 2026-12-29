@@ -65,3 +65,25 @@ def test_the_latest_field_is_used_and_an_old_one_is_not():
 def test_a_damaged_file_is_an_error_that_the_run_understands():
     with pytest.raises(goes.SatelliteError):
         height.heights(image([]), bucket(0, content=b"not a file")[0])
+
+
+def test_the_scale_tells_the_height_where_each_colour_starts():
+    storm = image([(-31.4, -64.2, 12, -59)])
+    metres = np.where(storm.top_c < -50, 13500.0, 2000.0)
+    assert height.scale(storm, metres) == [[-30.0, 12.5, 13.6, 14.8]]
+
+
+def test_too_little_cloud_gives_no_scale():
+    storm = image([(-31.4, -64.2, 3, -59)])
+    assert height.scale(storm, np.full(storm.top_c.shape, 13500.0)) == []
+    assert height.scale(image([]), np.full(storm.top_c.shape, 2000.0)) == []
+
+
+def test_a_small_top_is_not_lower_than_its_colour():
+    # 2026-12-29: NOAA, on pixels of 10 km, gave 11 km to a small top of -64 C that the scale puts over 13 km.
+    storms = image([(-31.4, -64.2, 12, -59), (-31.4, -63.2, 2, -64)])
+    metres = np.where(storms.top_c < -60, 11000.0, 13500.0)
+    raised = height.agree(storms, metres, height.scale(storms, metres))
+    assert np.unique(raised[storms.top_c < -60]) == pytest.approx([13600], abs=100)
+    assert (raised[storms.top_c > -60] == 13500).all()
+    assert (height.agree(storms, metres, []) == metres).all()

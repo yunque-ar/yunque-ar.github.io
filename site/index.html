@@ -95,7 +95,7 @@
           <li id="intense">intensas</li>
         </ul>
         <div class="ramp" aria-hidden="true"></div>
-        <ul class="limits"><li>Nube a −52 °C</li><li>−60</li><li>−70</li><li>−90 °C</li></ul>
+        <ul class="limits"><li>Nube a −52 °C</li><li>−60</li><li>−68 °C</li></ul>
       </figure>
       <!-- In the place of the other one while the map shows the clouds. On a phone it goes over the map. -->
       <figure id="cover">
@@ -111,6 +111,7 @@
     </header>
 
     <main>
+      <figure id="ruler" role="img" aria-label="Altura de las nubes por color"><figcaption>Altura aprox.</figcaption><ol><li></li><li></li><li></li></ol></figure>
       <p id="cover-key">Despejado <span class="cover" aria-hidden="true"></span> Cubierto</p>
       <fieldset id="theme">
         <legend>Tipo de mapa</legend>
@@ -257,7 +258,7 @@
               <h2>Cómo leer el mapa</h2>
               <button type="button" class="bare sheet-close" aria-label="Cerrar" title="Cerrar"><svg aria-hidden="true"><use href="#i-close" /></svg></button>
             </div>
-            <p>Una celda es una tormenta que el satélite ve como una nube muy alta y fría. Cuanto más alta, más clara se pinta: del naranja al blanco. En gris, nubes más bajas.</p>
+            <p>Una celda es una tormenta que el satélite ve como una nube muy alta y fría. Cuanto más alta, más clara se pinta: ladrillo, naranja y crema. En gris, nubes más bajas. La barra «Altura aprox.» dice desde cuántos kilómetros empieza cada color, y cada tormenta con rayos lleva su altura al lado.</p>
             <div class="scale" aria-hidden="true"><span>Más baja</span><div class="ramp"></div><span>Más alta</span></div>
 
             <h3>Los signos del mapa</h3>
@@ -302,7 +303,7 @@
             <details><summary>De dónde sale cada dato<svg aria-hidden="true"><use href="#i-caret" /></svg></summary><ul class="facts" data-level="strong">
               <li><span class="tile move"><svg style="rotate: 90deg" aria-hidden="true"><use href="#i-arrow" /></svg></span><span><b>Rumbo y velocidad.</b> Los calcula Yunque con el movimiento de los rayos en la última media hora y el viento a 3 y 6 km de altura. Con pocos rayos, con el movimiento de la nube.<small><a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">Satélite GOES-19, rayos y banda 13 (NOAA)</a> y <a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/" target="_blank" rel="noopener">modelo GFS (NOAA)</a></small></span></li>
               <li><span class="tile flash"><svg aria-hidden="true"><use href="#i-bolt" /></svg></span><span><b>Rayos.</b> Los que vio el satélite en los 10 minutos que tarda la imagen, toquen tierra o no.<small><a href="https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/geostationary-lightning-mapper-glm" target="_blank" rel="noopener">Sensor GLM del satélite GOES-19 (NOAA)</a></small></span></li>
-              <li><span class="tile level"><svg aria-hidden="true"><use href="#i-height" /></svg></span><span><b>Tope de la nube.</b> Hasta dónde llega su parte más alta, sobre el nivel del mar. Se calcula con la temperatura de la nube, así que es aproximada, y suele ser la de 10 minutos antes de la imagen.<small><a href="https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/goes-r-series-data-products" target="_blank" rel="noopener">Producto ACHA del satélite GOES-19 (NOAA)</a></small></span></li>
+              <li><span class="tile level"><svg aria-hidden="true"><use href="#i-height" /></svg></span><span><b>Tope de la nube.</b> Hasta dónde llega su parte más alta, sobre el nivel del mar. Se calcula con la temperatura de la nube, así que es aproximada: el tope real puede estar 1 o 2 km más arriba. Suele ser la de 10 minutos antes de la imagen. La barra del mapa cambia con la zona, porque a la misma temperatura una nube de la Patagonia es más baja que una del norte.<small><a href="https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/goes-r-series-data-products" target="_blank" rel="noopener">Producto ACHA del satélite GOES-19 (NOAA)</a></small></span></li>
               <li><span class="tile level"><svg aria-hidden="true"><use href="#i-dot" /></svg></span><span><b>Nivel.</b> Moderada, fuerte o intensa: Yunque compara la temperatura de lo alto de la nube con la prevista ese día para la tropopausa de ese lugar. Si falta ese dato, usa la habitual del mes.<small><a href="https://registry.opendata.aws/noaa-gfs-bdp-pds/" target="_blank" rel="noopener">Modelo GFS (NOAA)</a></small></span></li>
               <li><span class="tile level"><svg aria-hidden="true"><use href="#i-up" /></svg></span><span><b>Crece o se debilita.</b> Según si lo alto de la nube se enfrió o se calentó 2 °C o más en la última media hora.<small><a href="https://registry.opendata.aws/noaa-goes/" target="_blank" rel="noopener">Satélite GOES-19, banda 13 (NOAA)</a></small></span></li>
               <li><span class="tile plain"><svg aria-hidden="true"><use href="#i-cloud" /></svg></span><span><b>Nubes.</b> Qué tan probable es que haya una nube en cada lugar, de día y de noche, según la NOAA.<small><a href="https://www.nesdis.noaa.gov/our-satellites/currently-flying/goes-east-west/goes-r-series-data-products" target="_blank" rel="noopener">Producto ACM del satélite GOES-19 (NOAA)</a></small></span></li>

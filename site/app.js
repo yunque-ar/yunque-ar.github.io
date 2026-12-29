@@ -1,6 +1,6 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, strayCoresOf, thenOf, townNear } from './geo.js'
+import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, heightText, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, strayCoresOf, thenOf, townNear } from './geo.js'
 import { BLANK, mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, noAlertsOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
@@ -141,7 +141,7 @@ function drawFrame() {
   const frame = data.frames[shown]
   const latest = isLatest()
   const centres = latest
-    ? data.cells.map((cell) => ({ cell, lat: cell.lat, lon: cell.lon, flashes: cell.flashes }))
+    ? data.cells.map((cell) => ({ cell, lat: cell.lat, lon: cell.lon, flashes: cell.flashes, height: cell.height_km }))
     : positionsAt(data.cells, frame.utc)
   const airports = latest ? (data.airports ?? []) : []
   marks = [...centres.map(({ cell, lat, lon }) => ({ cell, lat, lon })), ...airports.map((a) => ({ airport: a, lat: a.lat, lon: a.lon }))]
@@ -150,8 +150,9 @@ function drawFrame() {
   drawSky()
   map.getSource('cores').setData(collection((frame.cores ?? []).map((line) => feature('LineString', line, {}))))
   map.getSource('cells').setData(
-    collection(centres.map(({ cell, lat, lon, flashes }) => feature('Point', [lon, lat], { id: cell.id, level: cell.level, quiet: isQuiet(flashes) }))),
+    collection(centres.map(({ cell, lat, lon, flashes, height }) => feature('Point', [lon, lat], { id: cell.id, level: cell.level, quiet: isQuiet(flashes), height: heightText(height) }))),
   )
+  drawRuler()
   cancelAnimationFrame(growing)
   if (latest && !ageOf(data.image_utc, Date.now()).expired) growProjections()
   else drawProjections({ zones: collection([]), arrows: collection([]) })
@@ -322,12 +323,13 @@ function aheadOf(cell) {
 
 const cellText = (cell) => {
   const known = factsOf(cell, expired)
+  const first = cell.flashes == null ? 2 : 3 // without data of lightning, nothing tells the kind of cloud
   const abroad = (townNear(towns, cell.lat, cell.lon)?.country ?? 'AR') !== 'AR'
   const alert = alerts || noAlerts ? [alertFactOf(alerts, cell, Date.now(), { unread: alertsNote(), abroad })] : [] // nothing while they load
   const stray = expired ? null : strayCoresOf(cell, data.cells, data.frames.at(-1).cores)
   return {
-    text: [facts([...known.slice(0, 2), ...(stray ? [stray] : []), ...alert])],
-    more: [...(known.length > 2 ? [facts(known.slice(2))] : []), ...aheadOf(cell), ...airportsOf(cell)],
+    text: [facts([...known.slice(0, first), ...(stray ? [stray] : []), ...alert])],
+    more: [...(known.length > first ? [facts(known.slice(first))] : []), ...aheadOf(cell), ...airportsOf(cell)],
     raw: [table([['En lo alto de la nube', degrees(cell.top_c)], ...(cell.tropopause_c == null ? [] : [['Tropopausa en ese lugar', degrees(cell.tropopause_c)]])])],
   }
 }
@@ -430,6 +432,7 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
   const { offsetWidth: width, offsetTop: top, offsetLeft: left } = $('card')
   const { clientWidth, clientHeight } = map.getContainer()
   const beside = width < clientWidth / 2
+  const ruler = $('ruler')
   const panel = $('town').lastElementChild
   const under = panel.offsetTop + panel.offsetHeight + PIN_PX
   const aside = $('town').open && panel.offsetWidth < clientWidth / 2 ? panel.offsetLeft + panel.offsetWidth : 0
@@ -440,7 +443,7 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
   const low = $('town').open && !aside && panel.offsetTop > above + 110 // the answer of a trip, at the foot of a phone
   const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
     // A tall card never takes all the height: without room left, the map would not move at all.
-    bottom: low ? clientHeight - panel.offsetTop + 8 : beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside, beside ? left + width : 0) + 32 }
+    bottom: low ? clientHeight - panel.offsetTop + 8 : beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside + 32, beside ? left + width + 32 : 0, ruler.offsetLeft + ruler.offsetWidth + 8) }
   const [[west, east], [south, north]] = [0, 1].map((i) => points.map((point) => point[i])).map((all) => [Math.min(...all), Math.max(...all)])
   if (hours) {
     // They hang to the side of a road that goes north or south, and over or under the others: see SIDES in mapstyle.js.
@@ -450,6 +453,17 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
     padding.bottom += HOUR_PX / 3
   }
   map.fitBounds([[west, south], [east, north]], { padding, maxZoom, ...options })
+}
+
+/** The heights of the colours, for the storms in view: the same colour is some 3 km lower in Patagonia than in the north. */
+function drawRuler() {
+  const view = map.getBounds()
+  const scale = scaleAt(data.scale_km, marks.filter(({ cell, lat, lon }) => cell && view.contains([lon, lat])).map(({ lat }) => lat), view.getCenter().lat)
+  const texts = scale ? scale.map(heightText) : ['Más baja', '', 'Más alta']
+  $('ruler').ariaLabel = scale
+    ? `Altura de las nubes por color: gris, menos de ${texts[0]}; ladrillo, desde ${texts[0]}; naranja, desde ${texts[1]}; crema, desde ${texts[2]}`
+    : 'Altura de las nubes por color, de la más baja a la más alta: gris, ladrillo, naranja y crema'
+  for (const [i, item] of [...$('ruler').querySelectorAll('li')].entries()) item.textContent = texts[2 - i]
 }
 
 /** A phone opens on the storms that matter most, with their arrows long enough to be read. Once, and never against the person. */
@@ -1214,6 +1228,7 @@ function start() {
   $('see-half').after($('fade'))
   openFade(false)
   fade(recall(FADE_KEY) ?? 100)
+  map.on('moveend', () => data && drawRuler())
   map.on('movestart', ({ originalEvent }) => {
     moved ||= Boolean(originalEvent)
     led &&= !originalEvent

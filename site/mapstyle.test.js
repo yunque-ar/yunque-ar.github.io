@@ -16,6 +16,7 @@ const contrast = (a, b) => {
 const python = readFileSync(new URL('../yunque/render.py', import.meta.url), 'utf8')
 const CLOUD = python.match(/^CLOUD = \((.+)\)/m)[1].split(',').map(Number)
 const LOW_TONE = Number(python.match(/^LOW_TONE = ([\d.]+)/m)[1])
+const STEPS = [...readFileSync(new URL('./style.css', import.meta.url), 'utf8').matchAll(/--step-\d: (#\w{6});/g)].map(([, colour]) => colour)
 const layer = (theme, id) => mapStyle(theme).layers.find((l) => l.id === id)
 
 test('both maps have the same layers, so changing one for the other only repaints', () => {
@@ -79,13 +80,23 @@ test('the route can be told from the arrow: it is dashed', () => {
 })
 
 test('the circles have an edge under them, so that they are not lost over the cloud', () => {
-  const cloud = '#ffc454' // the middle of the scale of the image
   for (const theme of Object.keys(THEMES)) {
     const ids = mapStyle(theme).layers.map((l) => l.id)
     assert.equal(ids.indexOf('zone-halo') + 1, ids.indexOf('zone-edge'))
     const [halo, edge] = ['zone-halo', 'zone-edge'].map((id) => layer(theme, id).paint)
     assert.ok(halo['line-width'] > edge['line-width'])
-    assert.ok(Math.max(contrast(halo['line-color'], cloud), contrast(edge['line-color'], cloud)) >= 3)
+    for (const cloud of STEPS) assert.ok(Math.max(contrast(halo['line-color'], cloud), contrast(edge['line-color'], cloud)) >= 3)
+  }
+})
+
+test('the height of a storm is written beside its point, but not over a cloud without lightning', () => {
+  for (const theme of Object.keys(THEMES)) {
+    const { source, filter, layout, paint } = layer(theme, 'cell-height')
+    assert.equal(source, 'cells')
+    assert.deepEqual(filter, ['!', ['get', 'quiet']])
+    assert.deepEqual(layout['text-field'], ['get', 'height'])
+    assert.ok(contrast(paint['text-color'], paint['text-halo-color']) >= 4.5)
+    assert.equal(mapStyle(theme, true).layers.find(({ id }) => id === 'cell-height').layout.visibility, 'none') // with its storm
   }
 })
 
@@ -98,14 +109,13 @@ test('a cell without flashes is a hollow point, in both maps', () => {
 })
 
 test('the active cores are outlined and never filled, so that the cloud stays in view', () => {
-  const cloud = '#ffc454'
   for (const theme of Object.keys(THEMES)) {
     const layers = mapStyle(theme).layers
     const own = layers.filter(({ source }) => source === 'cores')
     assert.deepEqual(own.map(({ id, type }) => [id, type]), [['core-halo', 'line'], ['core', 'line']])
     const [halo, line] = own.map(({ paint }) => paint)
     for (const zoom of [4, 6]) assert.ok(halo['line-width'][zoom] > line['line-width'][zoom]) // from afar, and close
-    assert.ok(Math.max(contrast(halo['line-color'], cloud), contrast(line['line-color'], cloud)) >= 3)
+    for (const cloud of STEPS) assert.ok(Math.max(contrast(halo['line-color'], cloud), contrast(line['line-color'], cloud)) >= 3)
     assert.ok(contrast(line['line-color'], halo['line-color']) >= 4.5)
     const ids = layers.map(({ id }) => id)
     assert.ok(ids.indexOf('core') > ids.indexOf('sky') && ids.indexOf('core') < ids.indexOf('arrow-halo'))
