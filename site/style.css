@@ -309,7 +309,7 @@ main { position: relative; flex: 1; min-height: 0; }
 .head button svg { width: 19px; height: 19px; }
 .worst { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; line-height: 1.35; }
 .worst svg { flex: none; width: 1.125rem; height: 1.125rem; color: var(--risk); }
-#trip-answer:has(.full:not([hidden])) > .worst { display: none; } /* the list has them all */
+:is(#trip-answer, #town-answer):has(.full:not([hidden])) > .worst { display: none; } /* there they are told in full */
 [data-theme='relief'] :is(.worst, .alert) > svg { stroke: #14161a; stroke-width: 12; paint-order: stroke fill; }
 .acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.25rem; }
 #town .acts { margin-top: 0.7rem; }
@@ -354,7 +354,13 @@ main { position: relative; flex: 1; min-height: 0; }
 #town :is(.rows, .credits):empty { display: none; }
 #town .rows button { min-height: var(--button); }
 #town-answer:focus, #trip-answer:focus, #trip-ask:focus { outline: none; }
-#town-answer > button { width: 100%; }
+#town-answer { position: relative; }
+#town-answer > button:not(.sheet-close) { width: 100%; }
+/* The short answer of a phone. */
+#town-answer > .sheet-close { position: absolute; top: 0; right: 0; margin: 0; }
+#town-answer > h2:has(+ .sheet-close) { padding-right: 2.5rem; font-size: 1.0625rem; line-height: 1.25; text-wrap: balance; }
+#town-answer > .sheet-close ~ p { font-size: 0.875rem; line-height: 1.35; }
+#town-answer > .worst { padding: 0.4rem 0.6rem; border-left: 4px solid var(--risk); border-radius: var(--control); background: var(--raised); }
 #town .where { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; color: var(--muted); }
 #town .where button { flex: none; padding: 0 0.7rem; font-size: var(--small); }
 .pin { pointer-events: none; }
@@ -382,8 +388,8 @@ main { position: relative; flex: 1; min-height: 0; }
 #town .loud svg { color: var(--move); }
 @media (pointer: coarse) { /* touched at 44, the room that there is between them */
   #town { --field: 44px; }
-  #town :is(#mode label, #locate, .loud, .where button, #town-answer > button, .set label, #trip-answer button) { position: relative; }
-  #town :is(#mode label, #locate, .loud, .where button, #town-answer > button, .set label, #trip-answer button)::after { content: ''; position: absolute; inset: -5px 0; }
+  #town :is(#mode label, #locate, .loud, .where button, #town-answer button:not(.sheet-close), .set label, #trip-answer button) { position: relative; }
+  #town :is(#mode label, #locate, .loud, .where button, #town-answer button:not(.sheet-close), .set label, #trip-answer button)::after { content: ''; position: absolute; inset: -5px 0; }
   #town :is(.rows button, input:is([type='search'], [type='time'])) { min-height: 44px; }
 }
 #town .loud[aria-pressed='true'] { --face: var(--move); border-color: transparent; color: var(--on-move); font-weight: 700; }
@@ -619,10 +625,10 @@ nav { display: flex; gap: 0.5rem; }
   #card:has(#card-full[open]) { max-height: calc(100% - var(--button) - 26px - 2.25rem - 2.75rem); }
   /* Above an open panel stays the strip of map that closes it, not the head of the card. */
   body:has(nav > details[open]) #card { visibility: hidden; }
-  /* The answer of a trip goes to the foot, with its road in view over it. */
+  /* The answer of a trip or of a town goes to the foot, with its road or its mark in view over it. */
   .acts [aria-expanded] svg { rotate: -90deg; } /* it opens upwards */
   .acts [aria-expanded='true'] svg { rotate: 90deg; }
-  #town:has(#trip:not([hidden]) > #trip-answer:not([hidden])) > .panel { top: auto; right: var(--edge); bottom: 2.75rem; left: var(--edge); width: auto; max-height: calc(100% - var(--button) - 26px - 2.75rem); padding: 0.8rem 0.9rem; }
+  #town:has(:is(#trip, #town-side):not([hidden]) > :is(#trip-answer, #town-answer):not([hidden])) > .panel { top: auto; right: var(--edge); bottom: 2.75rem; left: var(--edge); width: auto; max-height: calc(100% - var(--button) - 26px - 2.75rem); padding: 0.8rem 0.9rem; }
 }
 /* Its three buttons in one line on every phone but the narrowest, where the first one takes a line. */
 @media (max-width: 24.3em) { .acts button:not([aria-expanded]) svg { display: none; } }
@@ -633,7 +639,7 @@ nav { display: flex; gap: 0.5rem; }
 }
 /* On a phone the switch comes back with "Más datos". */
 @media (max-width: 45em), (max-height: 480px) {
-  #town:has(#trip:not([hidden]) > #trip-answer:not([hidden]) > .full[hidden]) #mode { display: none; }
+  #town:has(:is(#trip, #town-side):not([hidden]) > :is(#trip-answer, #town-answer):not([hidden]) > .full[hidden]) #mode { display: none; }
   /* The alarm says it larger, and between both the car has to be seen. */
   main:has(#alarm:not([hidden])) #trip-answer:has(> .loud):has(.full[hidden]) > :is(.head, .worst, .credits) { display: none; }
 }

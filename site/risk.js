@@ -48,6 +48,13 @@ export function whenOf({ from_utc: from, to_utc: to }, now) {
   return `Desde ${at(start)} hasta ${at(end)}`
 }
 
+/** The first of the alerts of a place in one line, and how many come after it. */
+export function briefOf([first, ...others], now) {
+  const when = whenOf(first, now).replace('Vigente ', '').replace('Mañana,', 'mañana').replace('Esta noche,', 'esta noche').replace('Desde', 'desde')
+  const more = others.length ? `. Después, ${others.length === 1 ? 'otra' : `otras ${others.length}`}` : ''
+  return `${titleOf(first).replace(' por tormentas', '')}, ${when}${more}`
+}
+
 /** What the card of a storm says about the alerts that its cloud touches. `unread` tells that some could not be read. */
 export function alertFactOf(found, cell, now, { unread = null, abroad = false } = {}) {
   const cloud = [[cell.lat, cell.lon], ...(cell.area ?? [])] // places that it covers, not its outline

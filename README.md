@@ -286,6 +286,9 @@ came to a town that had none within 15 km:
   ([paper](https://arxiv.org/abs/2203.10114)).
 - Moving the whole cloud instead of its cores was tried first: only 33 to 37% of its warnings came true.
 - South of 52° S the satellite sees almost no lightning, so the page gives no answer there.
+- On a phone the answer goes at the foot, in short, so that the mark of the town stays in view: what the alert names, how often
+  the answer was right and the way to "Mi ruta" are behind "Más datos". The buttons of the zoom and a phone that turns keep in
+  view what was chosen, a storm too.
 
 ## The trip
 

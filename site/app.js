@@ -2,7 +2,7 @@ import { AttributionControl, Map, Marker, NavigationControl, Popup } from './ven
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
 import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, figuresOf, flashCount, flashesOf, heightText, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, stepOf, strayCoresOf, thenOf, townNear } from './geo.js'
 import { BLANK, mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
-import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, noAlertsOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
+import { alarmOf, alertFactOf, alertsAt, briefOf, callsOf, hazardsOf, isSame, middleOf, noAlertsOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
 import { tripPanel } from './trip-panel.js'
 import { follow, mayFollow, ring, setLoud } from './watch.js'
@@ -70,6 +70,8 @@ let calling = null // the alarm on the screen
 let moved = false // the map is where the person left it, and only they move it
 let lost = null // the title of the storm that was on the card and is no longer in the latest image
 let fromList = false // the card was opened from the list, and closing it goes back there
+let view = null // puts the map again on what it was last moved to, until the person moves it
+let toldAll = false // the answer of the town shows all its data on a phone
 let unfolded = false // the cell showed all its data when its airport was opened, and going back shows them again
 let noSky = false // the satellite picture failed
 let timer = null
@@ -458,7 +460,7 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
   // On a short map the card needs the room more than the margin of the top.
   const { hidden: calm, offsetTop: over, offsetHeight: tall, offsetWidth: wide } = $('alarm')
   const above = !calm && wide > clientWidth / 2 && over + tall < clientHeight - 160 ? over + tall + PIN_PX : asking ? under : clientHeight < 500 ? 12 : Math.max(76, ruler.offsetTop + ruler.offsetHeight + 8)
-  const low = $('town').open && !aside && panel.offsetTop > above + 110 // the answer of a trip, at the foot of a phone
+  const low = $('town').open && !aside && panel.offsetTop > above + (mode === 'town' ? 24 : 110) // an answer at the foot of a phone: a road needs more room than a mark
   const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
     // A tall card never takes all the height: without room left, the map would not move at all.
     bottom: low ? clientHeight - panel.offsetTop + 8 : beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside, beside ? left + width : 0) + 32 }
@@ -471,6 +473,7 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
     padding.bottom += HOUR_PX / 3
   }
   map.fitBounds([[west, south], [east, north]], { padding, maxZoom, ...options })
+  view = () => goTo(points, maxZoom, { hours, animate: false })
 }
 
 /** The heights of the colours, for the storms in view: the same colour is some 3 km lower in Patagonia than in the north. */
@@ -513,6 +516,7 @@ function showCountry() {
   drawCard()
   paintChosen()
   map.fitBounds(COUNTRY, { padding: 10 })
+  view = null
 }
 
 const goToCell = (cell, also = []) => goTo([
@@ -521,6 +525,14 @@ const goToCell = (cell, also = []) => goTo([
   // The whole circle of each margin, not only its centre.
   ...(isMoving(cell) ? reach(cell, data.margins_km).flatMap(({ point: [lon, lat], km }) => circle(lat, lon, km, 8)) : []),
 ], STORM_ZOOM)
+
+/** The place of the open card or of the answer of the town, or null. */
+function chosenPlace() {
+  const chosen = data && !$('card').hidden && (airport ? data.airports.find(({ code }) => code === airport) : cellOf(selected))
+  return chosen ? [chosen.lon, chosen.lat] : ($('town').open && mode === 'town' && town?.geometry.coordinates) || null
+}
+
+const isInView = (place) => Boolean(place) && map.getBounds().contains(place)
 
 /** Leaves the playback and the earlier images: a cell and an airport open with the latest one. */
 function toLatest() {
@@ -542,7 +554,9 @@ function openCell(cell, also) {
   if (!ready) return
   paintChosen()
   if (!ageOf(data.image_utc, Date.now()).expired) growProjections(cell.id)
-  goToCell(cell, also)
+  // Who is already closer keeps that zoom, and the storm comes out from under the card.
+  if (!also && map.getZoom() > STORM_ZOOM + 0.1 && isInView([cell.lon, cell.lat])) goTo([[cell.lon, cell.lat]], map.getZoom())
+  else goToCell(cell, also)
 }
 
 function openAirport(a) {
@@ -655,9 +669,45 @@ function drawTown() {
     openCell(outlook.cell, [town.geometry.coordinates])
   })
   const risks = alerts || noAlerts ? risksOfTown() : [] // nothing while they load
-  const answer = [where, element('h2', title), text && element('p', text), see, ...risks, from].filter(Boolean)
+  const whole = [where, element('h2', title), text && element('p', text), see, ...risks, from]
+  const answer = (PHONE.matches ? shortAnswer(whole) : whole).filter(Boolean)
   // Announced only when it changes.
   if ($('town-answer').innerHTML !== answer.map((part) => part.outerHTML).join('')) $('town-answer').replaceChildren(...answer)
+}
+
+/** The same answer for a phone, with the map in view over it: the rest is in "Más datos". */
+function shortAnswer([where, title, text, see, ...rest]) {
+  const found = alertsAt(alerts, placeOfTown(), Date.now())
+  const brief = found.length && element('p')
+  if (brief) {
+    brief.className = 'worst'
+    brief.dataset.risk = found[0].level
+    brief.append(icon('warning'), element('span', briefOf(found, Date.now())))
+  }
+  const unread = brief && alertsNote()
+  const [from] = rest.splice(-1)
+  const full = Object.assign(element('div'), { className: 'full', hidden: !toldAll })
+  full.append(where, ...(brief ? rest : []), from)
+  const unfold = Object.assign(element('button', 'Más datos'), { type: 'button', ariaExpanded: String(toldAll) })
+  unfold.append(icon('caret'))
+  unfold.addEventListener('click', () => {
+    toldAll = !toldAll
+    full.hidden = !toldAll
+    unfold.ariaExpanded = String(toldAll)
+    if (toldAll && isInView(chosenPlace())) goTo([chosenPlace()], map.getZoom()) // it would cover the mark
+  })
+  const change = where.querySelector('button')
+  change.className = 'quiet'
+  if (see) see.className = 'primary'
+  const acts = Object.assign(element('div'), { className: 'acts' })
+  acts.append(...[see, unfold, change].filter(Boolean))
+  const close = Object.assign(element('button'), { type: 'button', className: 'bare sheet-close', ariaLabel: 'Cerrar', title: 'Cerrar' })
+  close.append(icon('close'))
+  close.addEventListener('click', () => {
+    $('town').open = false
+    $('town').querySelector('summary').focus()
+  })
+  return [title, close, text, brief || rest[0], unread && element('p', unread), full, acts]
 }
 
 /** The button of the panel: what it has been asked, in the colour of the worst alert there. */
@@ -693,6 +743,7 @@ const townIsAbroad = () => (town.properties.country ?? (towns ? nearestTown().pr
 function chooseTown(next) {
   if (town?.properties.here && !next?.properties.here) unfollow()
   town = next
+  toldAll = false
   hush()
   keep(TOWN_KEY, town?.properties.here ? HERE : town ? idOf(town) : '')
   pin?.remove()
@@ -1257,6 +1308,11 @@ function start() {
     locale: { 'Map.Title': 'Mapa de celdas de tormenta', 'NavigationControl.ZoomIn': 'Acercar', 'NavigationControl.ZoomOut': 'Alejar', 'AttributionControl.ToggleAttribution': 'Fuentes del mapa' },
   })
   map.touchZoomRotate.disableRotation()
+  // The buttons of the zoom keep the chosen place where it is: around the middle of the map it would leave the screen.
+  for (const way of ['zoomIn', 'zoomOut']) {
+    const zoom = map[way].bind(map)
+    map[way] = (options, event) => zoom({ ...options, ...(isInView(chosenPlace()) && { around: chosenPlace() }) }, event)
+  }
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
   map.addControl(control('country', 'Ver todo el país', showCountry), 'top-right') // the way back after a storm
   map.addControl(control('cloud', SEE_CLOUDS, () => showClouds(!cloudy)), 'top-right')
@@ -1269,8 +1325,21 @@ function start() {
   openFade(false)
   fade(recall(FADE_KEY) ?? 100)
   map.on('moveend', () => data && drawRuler())
+  // A phone that turns. The height alone also changes with the bars of the browser, and there the map stays.
+  let wide = map.getContainer().clientWidth
+  let isHeld = false // the chosen place was in view before the turn
+  map.on('moveend', () => { isHeld = isInView(chosenPlace()) })
+  map.on('resize', () => {
+    const { clientWidth } = map.getContainer()
+    if (clientWidth === wide) return
+    wide = clientWidth
+    drawTown() // its answer is shorter on a phone
+    if (view) view()
+    else if (isHeld && chosenPlace()) goTo([chosenPlace()], map.getZoom(), { animate: false })
+  })
   map.on('movestart', ({ originalEvent }) => {
     moved ||= Boolean(originalEvent)
+    if (originalEvent) view = null
     led &&= !originalEvent
   })
   map.addControl(new AttributionControl({ compact: true, customAttribution: ['NOAA GOES-19', '<a href="mailto:yunque.tormentas@gmail.com">Contacto</a>'] }), 'bottom-right')

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { isInside } from './geo.js'
-import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
+import { alarmOf, alertFactOf, alertsAt, briefOf, callsOf, hazardsOf, middleOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 
 const NOW = Date.parse('2026-12-23T19:45:00Z') // 16:45 in Argentina
 const utc = '2026-12-23T19:30:00Z'
@@ -28,6 +28,16 @@ test('first what is about to happen, then what is worse, then what comes sooner'
   const active = alert(now)
   const notice = alert({ ...now, short: true, level: 'orange' })
   assert.deepEqual(alertsAt(found(tomorrow, alert(), orange, active, notice), HOME, NOW), [notice, active, orange, alert(), tomorrow])
+})
+
+test('in one line, an alert keeps who gives it, its colour and its hours, and says that there are more', () => {
+  assert.equal(briefOf([alert(now)], NOW), 'Alerta amarilla del SMN, hasta las 18:00')
+  assert.equal(briefOf([alert({ ...now, short: true })], NOW), 'Aviso del SMN a muy corto plazo, hasta las 18:00')
+  assert.equal(briefOf([alert()], NOW), 'Alerta amarilla del SMN, desde las 21:00 hasta las 09:00 de mañana')
+  const tomorrow = alert({ level: 'orange', from_utc: '2026-12-24T09:00:00Z', to_utc: '2026-12-24T14:59:59Z' })
+  assert.equal(briefOf([tomorrow], NOW), 'Alerta naranja del SMN, mañana de 06:00 a 12:00')
+  assert.equal(briefOf([alert(now), tomorrow], NOW), 'Alerta amarilla del SMN, hasta las 18:00. Después, otra')
+  assert.equal(briefOf([alert(now), tomorrow, tomorrow], NOW), 'Alerta amarilla del SMN, hasta las 18:00. Después, otras 2')
 })
 
 test('an alert says who gives it, its colour and its hours', () => {
