@@ -388,7 +388,8 @@ function pointToMore(box) {
   const more = element('div')
   more.className = 'more'
   more.ariaHidden = 'true'
-  const button = Object.assign(element('button', 'Hay más abajo'), { type: 'button', tabIndex: -1 })
+  // The town panel is too low on a phone held sideways for a bar over its answer: it has a short pill in the corner.
+  const button = Object.assign(element('button', box.closest('#town') ? 'Más' : 'Hay más abajo'), { type: 'button', tabIndex: -1 })
   button.append(icon('arrow'))
   button.addEventListener('click', () => box.scrollBy({ top: box.clientHeight * 0.75, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' }))
   more.append(button)
@@ -1381,7 +1382,7 @@ document.addEventListener('keydown', ({ key }) => {
   open.open = false
   open.querySelector('summary').focus()
 })
-document.querySelectorAll('.sheet, #card .body').forEach(pointToMore)
+document.querySelectorAll('.sheet, #card .body, #town > .panel').forEach(pointToMore)
 $('town').addEventListener('toggle', () => {
   if ($('town').open) foldSources() // they would cover the end of the panel
   if ($('town').open && mode === 'town' && !town) $('town-search').focus()

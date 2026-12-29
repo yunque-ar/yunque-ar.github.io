@@ -235,7 +235,7 @@ main { position: relative; flex: 1; min-height: 0; }
 #town > summary svg:first-child { color: var(--ink); }
 #town[open] > summary svg:last-child { rotate: -90deg; }
 #town-name { overflow: hidden; max-width: min(14rem, calc(100vw - 4.5rem - 152px)); text-overflow: ellipsis; white-space: nowrap; }
-#town > .panel { position: absolute; z-index: 4; top: calc(var(--button) + 26px); left: max(10px, env(safe-area-inset-left)); width: min(24rem, calc(100% - 20px)); max-height: calc(100% - var(--button) - 2.5rem); overflow: auto; overscroll-behavior: contain; padding: 0.9rem 1rem 1rem; }
+#town > .panel { position: absolute; z-index: 4; top: calc(var(--button) + 26px); left: max(10px, env(safe-area-inset-left)); width: min(24rem, calc(100% - 20px)); max-height: calc(100% - var(--button) - 2.5rem); overflow: auto; overscroll-behavior: contain; --under: 1rem; padding: 0.9rem 1rem var(--under); }
 #town .panel > div > * > * + * { margin-top: 0.5rem; }
 #mode { display: flex; gap: 3px; margin: 0 0 0.8rem; padding: 3px; border: 1px solid var(--line); border-radius: var(--surface); }
 :is(#mode, .set) legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
@@ -511,6 +511,10 @@ nav { display: flex; gap: 0.5rem; }
   border-width: 1px 0 0; border-radius: 0; color: var(--move); font-size: var(--small);
 }
 .more svg { rotate: 180deg; }
+/* Only for "Mi ciudad": in "Mi ruta" the corner is that of "Más datos", and its row stays over it. */
+#town:has(#trip[hidden]) > .panel { scroll-padding-bottom: 2.75rem; }
+#town:has(#trip:not([hidden])) > .panel > :is(.more, .end) { display: none; }
+#town .more button { left: auto; right: -0.5rem; bottom: 0.4rem; min-height: 2rem; padding: 0 0.7rem; border-width: 1px; border-radius: 999px; }
 .end { display: block; height: 1px; }
 .sheet > :is(.more, .end) { margin-top: 0; }
 .sheet dd + dt { margin-top: 0.6rem; }
