@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, heightText, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, stepOf, strayCoresOf, thenOf } from './geo.js'
+import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, figuresOf, flashesOf, heightOf, heightText, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, stepOf, strayCoresOf, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -246,29 +246,41 @@ test('a cloud past the tropopause says so in plain words, and only with a clear 
   }
 })
 
-test('a card tells its facts in plain words, the course and the flashes first', () => {
-  const storm = { ...cell, level: 'intense', speed_kmh: 49, bearing_deg: 90, trend: 'warming', flashes: 12, flash_trend: 'steady', height_km: 16.8 }
-  const facts = factsOf(storm)
-  assert.deepEqual(facts.map(({ icon }) => icon), ['arrow', 'bolt', 'cloud', 'height', 'down'])
-  assert.deepEqual(facts.map(({ text }) => text), [
-    'Va al este a 49 km/h', '12 rayos en 10 min, estable', 'Cumulonimbus: nube de tormenta', 'La nube llega a unos 17 km de altura', 'Puede estar debilitándose: la nube pierde altura',
-  ])
-  assert.equal(facts[0].turn, 90)
-  for (const { text } of facts) assert.doesNotMatch(text, /NOAA|GOES|°C|tropopausa/)
+const storm = { ...cell, level: 'intense', speed_kmh: 49, bearing_deg: 90, trend: 'warming', flashes: 12, flash_trend: 'steady', height_km: 16.8 }
+const figures = (changes, expired) => figuresOf({ ...storm, ...changes }, expired).map(({ figure, words }) => `${figure} / ${words}`)
+
+test('the card opens with three figures: the course, the height and the flashes', () => {
+  assert.deepEqual(figures(), ['49 km/h / al este', '17 km / de altura', '12 rayos / en 10 min, estable'])
+  assert.deepEqual(figuresOf(storm).map(({ icon, turn, step }) => [icon, turn, step]), [['arrow', 90, undefined], [undefined, undefined, 3], ['bolt', undefined, undefined]])
+  assert.deepEqual(figures({ flashes: 1, flash_trend: null }).at(-1), '1 rayo / en 10 min')
+  assert.deepEqual(figures({}, true), ['49 km/h / iba al este', '17 km / de altura', '12 rayos / en 10 min'])
 })
 
-test('a card says nothing about what it does not know', () => {
-  const fresh = factsOf({ ...cell, speed_kmh: null, bearing_deg: null, trend: null, flashes: null, height_km: null })
-  assert.deepEqual(fresh.map(({ icon, text }) => [icon, text]), [['dot', 'Recién detectada: todavía sin rumbo'], ['bolt', 'Sin datos de rayos']])
-  const old = factsOf({ ...cell, speed_kmh: 49, bearing_deg: 90, trend: 'cooling', flashes: 0, height_km: 12 }, true)
-  assert.deepEqual(old.map(({ text }) => text), ['Iba al este a 49 km/h', 'Sin rayos detectados', 'Nube alta sin rayos: puede no ser tormenta', 'La nube llegaba a unos 12 km de altura'])
+test('the figures of a card say so when something is not known', () => {
+  assert.deepEqual(figures({ speed_kmh: null, bearing_deg: null, height_km: null, flashes: null }), ['Sin rumbo / recién detectada', 'Sin datos / de rayos'])
+  assert.deepEqual(figures({ speed_kmh: 3 })[0], 'Casi quieta / menos de 5 km/h')
+  assert.deepEqual(figures({ speed_kmh: 138, flashes: 0 }), ['Rumbo / poco confiable', '17 km / de altura', 'Sin rayos / detectados'])
+  assert.equal(figuresOf({ ...storm, speed_kmh: 3 })[0].icon, 'dot')
+})
+
+test('a card tells the rest in plain words', () => {
+  const facts = factsOf(storm)
+  assert.deepEqual(facts.map(({ icon, text }) => [icon, text]), [['cloud', 'Cumulonimbus: nube de tormenta'], ['down', 'Puede estar debilitándose: la nube pierde altura']])
+  for (const { text } of facts) assert.doesNotMatch(text, /NOAA|GOES|°C|tropopausa/)
+  assert.deepEqual(factsOf({ ...storm, top_c: -80, tropopause_c: -75 })[1], { icon: 'height', tone: 'level', text: 'La nube llega a unos 17 km de altura: supera el techo habitual de las tormentas' })
+  assert.deepEqual(factsOf({ ...storm, trend: null, flashes: null }), [])
+})
+
+test('that a cloud may not be a storm stays in view, without unfolding the card', () => {
+  assert.deepEqual(factsOf({ ...storm, flashes: 0, trend: null }), [{ icon: 'cloud', tone: 'plain', text: 'Nube alta sin rayos: puede no ser tormenta', first: true }])
+  assert.equal(factsOf(storm)[0].first, false)
 })
 
 test('a cloud without flashes that seems to go over 100 km/h gets no course', () => {
   const fast = { ...cell, speed_kmh: 138, flashes: 0 }
   assert.equal(describe(fast)[1], 'Rumbo poco confiable')
   assert.equal(describe(fast, true)[1], 'Rumbo poco confiable')
-  assert.equal(factsOf(fast)[0].icon, 'dot')
+  assert.equal(figuresOf(fast)[0].icon, 'dot')
   assert.deepEqual(openingOf([fast], { 30: 40, 60: 62 }), [[fast.lon, fast.lat]])
   // With flashes, without data of them, or up to 100 km/h, the course stays.
   for (const kept of [{ flashes: 3 }, { flashes: null }, { speed_kmh: 100 }]) {

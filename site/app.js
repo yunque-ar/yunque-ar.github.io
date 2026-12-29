@@ -1,6 +1,6 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, heightText, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, stepOf, strayCoresOf, thenOf, townNear } from './geo.js'
+import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, figuresOf, flashCount, flashesOf, heightText, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, stepOf, strayCoresOf, thenOf, townNear } from './geo.js'
 import { BLANK, mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, noAlertsOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
@@ -268,6 +268,21 @@ const airportRow = (a, open) => row({
 })
 const hasWeather = ({ sky }) => Boolean(sky && (sky.storm || sky.rain || sky.hail))
 
+/** The figures at the head of a card, one beside the other. */
+function figures(items) {
+  const list = element('ul')
+  list.className = 'figures'
+  list.append(...items.map(({ icon: name, step, turn, figure, words }) => {
+    const sign = name ? icon(name) : element('span')
+    if (step !== undefined) sign.dataset.step = step
+    if (turn !== undefined) sign.style.rotate = `${turn}deg`
+    const item = element('li')
+    item.append(sign, bold(figure), ' ', element('small', words))
+    return item
+  }))
+  return list
+}
+
 /** One fact: its icon on a tile and what it says. */
 function fact({ icon: name, tone = '', risk: level, turn, text }) {
   const item = element('li')
@@ -323,13 +338,14 @@ function aheadOf(cell) {
 
 const cellText = (cell) => {
   const known = factsOf(cell, expired)
-  const first = cell.flashes == null ? 2 : 3 // without data of lightning, nothing tells the kind of cloud
   const abroad = (townNear(towns, cell.lat, cell.lon)?.country ?? 'AR') !== 'AR'
   const alert = alerts || noAlerts ? [alertFactOf(alerts, cell, Date.now(), { unread: alertsNote(), abroad })] : [] // nothing while they load
   const stray = expired ? null : strayCoresOf(cell, data.cells, data.frames.at(-1).cores)
+  const first = [...known.filter((fact) => fact.first), ...(stray ? [stray] : []), ...alert]
+  const rest = known.filter((fact) => !fact.first)
   return {
-    text: [facts([...known.slice(0, first), ...(stray ? [stray] : []), ...alert])],
-    more: [...(known.length > first ? [facts(known.slice(first))] : []), ...aheadOf(cell), ...airportsOf(cell)],
+    text: [figures(figuresOf(cell, expired)), ...(first.length ? [facts(first)] : [])],
+    more: [...(rest.length ? [facts(rest)] : []), ...aheadOf(cell), ...airportsOf(cell)],
     raw: [table([['En lo alto de la nube', degrees(cell.top_c)], ...(cell.tropopause_c == null ? [] : [['Tropopausa en ese lugar', degrees(cell.tropopause_c)]])])],
   }
 }
@@ -364,6 +380,7 @@ function drawCard() {
   const hadFocus = $('card').contains(document.activeElement)
   $('card').hidden = !cell && !port && !gone
   drawHint()
+  pointRuler(cell && !port && !short ? stepOf(cell) : null)
   if ($('card').hidden) return
   const title = cell && describe(cell, expired)[0]
   if (cell && !port) $('card').dataset.step = stepOf(cell)
@@ -429,7 +446,8 @@ function closeCard() {
 /** Moves the map to some places, in the part of it that the card leaves free. `hours`: they are a road, with its hours beside it. */
 function goTo(points, maxZoom, { hours = false, ...options } = {}) {
   if (!ready) return
-  const { offsetWidth: width, offsetTop: top, offsetLeft: left } = $('card')
+  // One that is closing is still on its way out.
+  const { offsetWidth: width, offsetTop: top, offsetLeft: left } = $('card').hidden ? { offsetWidth: 0, offsetTop: 0, offsetLeft: 0 } : $('card')
   const { clientWidth, clientHeight } = map.getContainer()
   const beside = width < clientWidth / 2
   const ruler = $('ruler')
@@ -456,6 +474,16 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
 }
 
 /** The heights of the colours, for the storms in view: the same colour is some 3 km lower in Patagonia than in the north. */
+/** The needle of the ruler goes to the colour of the chosen cloud. */
+function pointRuler(step) {
+  const ruler = $('ruler')
+  ruler.classList.toggle('on', step !== null)
+  if (step === null) return // it leaves from where it was
+  const list = ruler.querySelector('ol')
+  const colour = list.children[step - 1]
+  ruler.style.setProperty('--at', `${colour ? colour.offsetLeft + colour.offsetWidth / 2 : (list.offsetLeft + list.children[0].offsetLeft) / 2}px`)
+}
+
 function drawRuler() {
   const view = map.getBounds()
   const scale = scaleAt(data.scale_km, marks.filter(({ cell, lat, lon }) => cell && view.contains([lon, lat])).map(({ lat }) => lat), view.getCenter().lat)
@@ -466,6 +494,7 @@ function drawRuler() {
   $('ruler').firstElementChild.textContent = texts ? 'Altura en km' : 'Altura'
   const cells = texts ? texts.map((text, i) => text.replace(' km', i === 2 ? '+' : '')) : ['baja', '', 'alta']
   for (const [i, item] of [...$('ruler').querySelectorAll('li')].entries()) item.textContent = cells[i]
+  if ($('ruler').classList.contains('on')) pointRuler(Number($('card').dataset.step))
 }
 
 /** A phone opens on the storms that matter most, with their arrows long enough to be read. Once, and never against the person. */
@@ -535,16 +564,24 @@ function openFromList(open) {
 }
 
 function listItem(cell) {
-  const height = cell.height_km != null && element('span', `Nube de ${heightText(cell.height_km)}`)
-  if (height) height.dataset.step = stepOf(cell)
+  const height = cell.height_km != null && element('span', heightText(cell.height_km))
+  if (height) {
+    height.dataset.step = stepOf(cell)
+    height.prepend(Object.assign(element('span', 'Nube de '), { className: 'said' }))
+  }
   const [, movement] = describe(cell, expired)
-  const flashes = !isQuiet(cell.flashes) && element('span', flashesOf(cell, expired)) // those without are together, under a title that says it
+  const flashes = !isQuiet(cell.flashes) && element('span', flashesOf(cell, expired).replace(' en 10 min', '')) // those without are together, under a title that says it
   if (flashes) flashes.className = 'flashes'
   if (cell.flashes) flashes.prepend(icon('bolt'))
+  const sky = (height || flashes) && element('span')
+  if (sky) {
+    sky.className = 'sky'
+    sky.append(...[height, flashes].filter(Boolean))
+  }
   const points = isMoving(cell) && !expired
   const sign = points ? icon('arrow') : element('span')
   if (points) sign.style.rotate = `${cell.bearing_deg}deg`
-  return row({ sign, title: capital(place(cell)), aside: '', lines: [height, movement, flashes], open: () => openFromList(() => openCell(cell)) })
+  return row({ sign, title: capital(place(cell)), aside: '', lines: [movement, sky], open: () => openFromList(() => openCell(cell)) })
 }
 
 function drawList() {

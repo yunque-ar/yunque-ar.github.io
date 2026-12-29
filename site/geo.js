@@ -133,17 +133,30 @@ export function heightOf(cell, expired = false) {
 /** Only lightning tells a storm from any other high cloud: the infrared alone cannot. Null without data of it. */
 const kindOf = ({ flashes }) => (flashes == null ? null : isQuiet(flashes) ? 'Nube alta sin rayos: puede no ser tormenta' : 'Cumulonimbus: nube de tormenta')
 
-/** What the card says about a cell, each fact with its icon. The course, the flashes and the kind of cloud are always in view. */
-export function factsOf(cell, expired = false) {
-  const [, movement, trend] = describe(cell, expired)
-  const height = heightOf(cell, expired)
-  const kind = kindOf(cell)
-  const course = isMoving(cell) ? { icon: 'arrow', turn: cell.bearing_deg } : { icon: 'dot' }
+/** What the card says first: the course, the height with the colour of the cloud, and the flashes. */
+export function figuresOf(cell, expired = false) {
+  const { speed_kmh: speed, bearing_deg: turn, flashes, flash_trend: trend } = cell
+  const [figure, words] = speed === null ? ['Sin rumbo', 'recién detectada']
+    : isDoubtful(cell) ? ['Rumbo', 'poco confiable']
+    : !isMoving(cell) ? ['Casi quieta', `menos de ${STILL_KMH} km/h`]
+    : [`${Math.round(speed)} km/h`, `${expired ? 'iba ' : ''}al ${direction(turn)}`]
+  const [count, when] = flashes == null ? ['Sin datos', 'de rayos']
+    : isQuiet(flashes) ? ['Sin rayos', 'detectados']
+    : [flashCount(flashes), `en 10 min${(!expired && FLASH_TRENDS[trend]) || ''}`]
   return [
-    { ...course, tone: 'move', text: movement },
-    { icon: 'bolt', tone: 'flash', text: flashesOf(cell, expired) },
-    kind && { icon: 'cloud', tone: 'plain', text: kind },
-    height && { icon: 'height', tone: 'level', text: height },
+    { ...(isMoving(cell) ? { icon: 'arrow', turn } : { icon: 'dot' }), figure, words },
+    cell.height_km != null && { step: stepOf(cell), figure: heightText(cell.height_km), words: 'de altura' },
+    { icon: 'bolt', figure: count, words: when },
+  ].filter(Boolean)
+}
+
+/** What else the card says about a cell, each fact with its icon. `first`: in view without unfolding the card. */
+export function factsOf(cell, expired = false) {
+  const [, , trend] = describe(cell, expired)
+  const kind = kindOf(cell)
+  return [
+    kind && { icon: 'cloud', tone: 'plain', text: kind, first: isQuiet(cell.flashes) },
+    isPast(cell) && { icon: 'height', tone: 'level', text: heightOf(cell, expired) },
     trend && { icon: TREND_ICONS[cell.trend], tone: 'level', text: trend },
   ].filter(Boolean)
 }
