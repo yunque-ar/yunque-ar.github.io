@@ -73,6 +73,32 @@ def test_the_colour_comes_from_the_severity(tmp_path, severity, level):
     assert found["alerts"][0]["level"] == level
 
 
+def page(*items):
+    """The index as the SMN also serves it: a page instead of a feed."""
+    found = "".join(
+        f'<div class="item">\n<div class="titulo">\n{t}</div>\n<div class="link">\n'
+        f'<a href="{link}" target="_blank">\nVer XML CAP\n</a></div></div>'
+        for t, link in items
+    )
+    return (
+        f"<!DOCTYPE html>\n<html><head><title>RSS CAP SMN</title></head><body>{found}</body></html>".encode()
+    )
+
+
+@pytest.mark.parametrize("index", [rss, page])
+def test_the_long_alerts_of_the_other_server_of_the_smn_are_read(index):
+    link = "https://www3.smn.gob.ar/feeds/CAP/xml_generados/CAP_2026_Tormenta_Llanura_alertas_1.xml"
+    site = Smn(index(("Tormentas", link), ("Viento", f"{DOCS}xml_generados/w.xml")), **{link: cap()})
+    found = alerts.read(None, NOW, site)
+    assert ([a["sources"] for a in found["alerts"]], found["pending"]) == ([[link]], 0)
+    assert site.asked == [alerts.INDEX, alerts.SHORT_INDEX, link]
+
+
+def test_a_storm_listed_at_an_unknown_address_is_counted_as_not_read():
+    found = alerts.read(None, NOW, Smn(rss(("Tormentas", "https://example.com/feeds/CAP/x.xml"))))
+    assert (found["alerts"], found["pending"]) == ([], 1)
+
+
 def test_the_same_alert_twice_is_told_once():
     found = alerts.read(None, NOW, smn(a=cap(), b=cap()))
     assert len(found["alerts"]) == 1
@@ -226,7 +252,10 @@ def test_no_more_than_what_the_site_allows(monkeypatch):
     assert (len(found["alerts"]), found["pending"]) == (1, 1)
 
 
-@pytest.mark.parametrize("index", [None, b"<!DOCTYPE html><html></html>", b"<html></html>"])
+UNREAD = b"<!DOCTYPE html><title>RSS CAP SMN</title><a href='https://www3.smn.gob.ar/a.xml'>x</a>"
+
+
+@pytest.mark.parametrize("index", [None, b"<!DOCTYPE html><html></html>", b"<html></html>", UNREAD])
 def test_without_the_index_the_last_ones_stay_with_the_time_they_were_read(tmp_path, index):
     path = tmp_path / "alerts.json"
     alerts.update(path, NOW, smn(a=cap()))

@@ -18,8 +18,9 @@ log = logging.getLogger(__name__)
 INDEX = "https://ssl.smn.gob.ar/CAP/AR.php"
 # Issued with the radar when a storm is about to hit, for 1 to 3 hours.
 SHORT_INDEX = "https://ssl.smn.gob.ar/feeds/CAP/avisocortoplazo/rss_acpCAP.xml"
+# The long alerts moved to www3: both servers of the SMN are taken.
 DOCUMENT = re.compile(
-    r"https://ssl\.smn\.gob\.ar/feeds/CAP/(?:xml_generados|avisocortoplazo)/\w+\.xml", re.ASCII
+    r"https://(?:ssl|www3)\.smn\.gob\.ar/feeds/CAP/(?:xml_generados|avisocortoplazo)/\w+\.xml", re.ASCII
 )
 SHORT = "/avisocortoplazo/"
 CAP = "{urn:oasis:names:tc:emergency:cap:1.2}"
@@ -41,18 +42,32 @@ def _tree(content: bytes) -> ET.Element:
     return ET.fromstring(content)
 
 
+def _page(content: bytes) -> list[tuple[str, str]]:
+    """The items of an index that came as a page instead of a feed: the SMN serves it both ways."""
+    text = content.decode("utf-8", "replace")
+    found = []
+    for item in text.split('<div class="item">')[1:]:
+        title = re.search(r'class="titulo">(.*?)</div>', item, re.DOTALL)
+        link = re.search(r'href="([^"]*)"', item)
+        if title and link:
+            found.append((title[1], link[1]))
+    # A page of an error, or with another shape, must not be read as a day without alerts.
+    if len(content) > MAX_BYTES or "<title>RSS CAP SMN</title>" not in text or (not found and ".xml" in text):
+        raise ValueError("a page that is not the list of the SMN")
+    return found
+
+
 def _links(content: bytes) -> list[str]:
     """The documents about storms of an index."""
-    root = _tree(content)
-    if root.tag != "rss":
-        raise ValueError(f"expected a feed, got {root.tag}")
-    links = [
-        (item.findtext("title") or "", (item.findtext("link") or "").strip()) for item in root.iter("item")
-    ]
+    if content.lstrip().lower().startswith(b"<!doctype html"):
+        items = _page(content)
+    else:
+        root = _tree(content)
+        if root.tag != "rss":
+            raise ValueError(f"expected a feed, got {root.tag}")
+        items = [(item.findtext("title") or "", item.findtext("link") or "") for item in root.iter("item")]
     return [
-        link
-        for title, link in links
-        if DOCUMENT.fullmatch(link) and (SHORT in link or title.strip().startswith("Tormenta"))
+        link.strip() for title, link in items if SHORT in link or title.strip().lower().startswith("tormenta")
     ]
 
 
@@ -117,6 +132,11 @@ def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goe
         links += [link for link in known if SHORT in link]
         pending += 1
     links = list(dict.fromkeys(links))
+    unknown = [link for link in links if not DOCUMENT.fullmatch(link)]
+    if unknown:  # the SMN moved its documents once: the page says that not all were read
+        log.warning("%d storm alerts at addresses that are not known, as %s", len(unknown), unknown[0])
+        pending += len(unknown)
+        links = [link for link in links if DOCUMENT.fullmatch(link)]
     # The very short term notices first: they are the most urgent if not all fit in one run.
     new = sorted((link for link in links if link not in known), key=lambda link: SHORT not in link)
     pending += max(0, len(new) - MOST_NEW)
