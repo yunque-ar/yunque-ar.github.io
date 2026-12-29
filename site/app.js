@@ -1,6 +1,6 @@
 import { AttributionControl, Map, Marker, NavigationControl, Popup } from './vendor/maplibre-gl.mjs'
 import { expectedOf, forecastOf, isFresh, reportOf, skyOf, stormOf, turnOf, viewOf, windOf } from './airports.js'
-import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, heightText, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, strayCoresOf, thenOf, townNear } from './geo.js'
+import { ageOf, before, byLevel, capital, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, distance, factsOf, flashCount, flashesOf, heightText, isMoving, isQuiet, isShrunk, LEVELS, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, stepOf, strayCoresOf, thenOf, townNear } from './geo.js'
 import { BLANK, mapStyle, NEAR_ZOOM, RISK, THEMES, unlisted } from './mapstyle.js'
 import { alarmOf, alertFactOf, alertsAt, callsOf, hazardsOf, isSame, middleOf, noAlertsOf, titleOf, toCome, wasTold, whenOf } from './risk.js'
 import { findTowns, labelOf, oddsOf, outlookOf, wordsOf } from './town.js'
@@ -366,8 +366,8 @@ function drawCard() {
   drawHint()
   if ($('card').hidden) return
   const title = cell && describe(cell, expired)[0]
-  if (cell && !port) $('card').dataset.level = cell.level
-  else delete $('card').dataset.level
+  if (cell && !port) $('card').dataset.step = stepOf(cell)
+  else delete $('card').dataset.step
   // Where it is now goes in the title; while an earlier image is on screen it was somewhere else.
   $('card-title').textContent = port ? `Aeropuerto de ${port.name}` : gone || (short ? title : `${title} ${expired ? 'que estaba ' : ''}${place(cell)}`.replace(/(\d) km/, '$1\u00a0km'))
   const { text = [], more = [], raw = [] } = port ? airportText(port) : gone ? { text: [element('p', LOST)] } : short ? {} : cellText(cell)
@@ -439,11 +439,11 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
   const asking = $('town').open && !aside && under < clientHeight - 160 // on a phone the panel leaves no map to move
   // On a short map the card needs the room more than the margin of the top.
   const { hidden: calm, offsetTop: over, offsetHeight: tall, offsetWidth: wide } = $('alarm')
-  const above = !calm && wide > clientWidth / 2 && over + tall < clientHeight - 160 ? over + tall + PIN_PX : asking ? under : clientHeight < 500 ? 12 : 76
+  const above = !calm && wide > clientWidth / 2 && over + tall < clientHeight - 160 ? over + tall + PIN_PX : asking ? under : clientHeight < 500 ? 12 : Math.max(76, ruler.offsetTop + ruler.offsetHeight + 8)
   const low = $('town').open && !aside && panel.offsetTop > above + 110 // the answer of a trip, at the foot of a phone
   const padding = { top: above, right: beside ? 64 : 110, // the time of the arrow hangs to its side
     // A tall card never takes all the height: without room left, the map would not move at all.
-    bottom: low ? clientHeight - panel.offsetTop + 8 : beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside + 32, beside ? left + width + 32 : 0, ruler.offsetLeft + ruler.offsetWidth + 8) }
+    bottom: low ? clientHeight - panel.offsetTop + 8 : beside ? 40 : Math.min(clientHeight - top + 8, clientHeight - above - 24), left: Math.max(aside, beside ? left + width : 0) + 32 }
   const [[west, east], [south, north]] = [0, 1].map((i) => points.map((point) => point[i])).map((all) => [Math.min(...all), Math.max(...all)])
   if (hours) {
     // They hang to the side of a road that goes north or south, and over or under the others: see SIDES in mapstyle.js.
@@ -459,11 +459,13 @@ function goTo(points, maxZoom, { hours = false, ...options } = {}) {
 function drawRuler() {
   const view = map.getBounds()
   const scale = scaleAt(data.scale_km, marks.filter(({ cell, lat, lon }) => cell && view.contains([lon, lat])).map(({ lat }) => lat), view.getCenter().lat)
-  const texts = scale ? scale.map(heightText) : ['Más baja', '', 'Más alta']
-  $('ruler').ariaLabel = scale
+  const texts = scale?.map(heightText)
+  $('ruler').ariaLabel = texts
     ? `Altura de las nubes por color: gris, menos de ${texts[0]}; ladrillo, desde ${texts[0]}; naranja, desde ${texts[1]}; crema, desde ${texts[2]}`
     : 'Altura de las nubes por color, de la más baja a la más alta: gris, ladrillo, naranja y crema'
-  for (const [i, item] of [...$('ruler').querySelectorAll('li')].entries()) item.textContent = texts[2 - i]
+  $('ruler').firstElementChild.textContent = texts ? 'Altura en km' : 'Altura'
+  const cells = texts ? texts.map((text, i) => text.replace(' km', i === 2 ? '+' : '')) : ['baja', '', 'alta']
+  for (const [i, item] of [...$('ruler').querySelectorAll('li')].entries()) item.textContent = cells[i]
 }
 
 /** A phone opens on the storms that matter most, with their arrows long enough to be read. Once, and never against the person. */
@@ -533,6 +535,8 @@ function openFromList(open) {
 }
 
 function listItem(cell) {
+  const height = cell.height_km != null && element('span', `Nube de ${heightText(cell.height_km)}`)
+  if (height) height.dataset.step = stepOf(cell)
   const [, movement] = describe(cell, expired)
   const flashes = !isQuiet(cell.flashes) && element('span', flashesOf(cell, expired)) // those without are together, under a title that says it
   if (flashes) flashes.className = 'flashes'
@@ -540,7 +544,7 @@ function listItem(cell) {
   const points = isMoving(cell) && !expired
   const sign = points ? icon('arrow') : element('span')
   if (points) sign.style.rotate = `${cell.bearing_deg}deg`
-  return row({ sign, title: capital(place(cell)), aside: '', lines: [movement, flashes], open: () => openFromList(() => openCell(cell)) })
+  return row({ sign, title: capital(place(cell)), aside: '', lines: [height, movement, flashes], open: () => openFromList(() => openCell(cell)) })
 }
 
 function drawList() {
@@ -548,7 +552,6 @@ function drawList() {
   const groups = byLevel(data.cells.filter((cell) => !isQuiet(cell.flashes))).flatMap(([level, cells]) => {
     const many = cells.length === 1 ? '' : 's'
     const title = element('h3', `Celda${many} ${LEVELS[level]}${many} (${cells.length})`)
-    title.dataset.level = level
     return [title, rows(cells.map(listItem))]
   })
   $('list').replaceChildren(...(groups.length ? groups : [element('p', quiet.length ? 'Ninguna tiene rayos detectados.' : 'No hay celdas de tormenta en la última imagen.')]))

@@ -110,6 +110,11 @@ export const isPast = (cell) => cell.tropopause_c != null && cell.level === 'int
 /** `14,5 km`, to half a kilometre: the estimate of NOAA is not finer. Empty when it is not known. */
 export const heightText = (km) => (km == null ? '' : `${NUMBER.format(Math.round(km * 2) / 2)} km`)
 
+const STEPS_C = [-52, -60, -68] // LIMITS_C in yunque/height.py
+
+/** The colour that the top of a cloud has on the map: 1 to 3, and 0 for the greys. */
+export const stepOf = ({ top_c: top }) => STEPS_C.filter((start) => top <= start).length
+
 /** Kilometres where each colour starts for the storms in view, by their middle latitude, or for the middle of the map. Null if not known. */
 export function scaleAt(scale, lats, centre) {
   const lat = lats.toSorted((a, b) => a - b)[Math.floor(lats.length / 2)] ?? centre

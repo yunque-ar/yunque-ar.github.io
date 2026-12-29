@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 
-import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, heightText, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, strayCoresOf, thenOf } from './geo.js'
+import { ageOf, before, byLevel, cellAt, circle, clock, coresOf, countByLevel, degrees, describe, destination, direction, factsOf, flashesOf, heightOf, heightText, isQuiet, isShrunk, openingOf, placeOf, positionsAt, reach, routeOf, scaleAt, stepOf, strayCoresOf, thenOf } from './geo.js'
 
 const cell = {
   id: 'c0001', level: 'intense', lat: -31, lon: -64, area_km2: 5000, top_c: -72.4,
@@ -78,6 +78,10 @@ test('cells per level', () => {
 
 test('a height is told to half a kilometre, and only when there is one', () => {
   assert.deepEqual([12.4, 14, 15.8, null, undefined].map(heightText), ['12,5 km', '14 km', '16 km', '', ''])
+})
+
+test('a cell has the colour that its cloud has on the map', () => {
+  assert.deepEqual([-51, -52, -59.9, -60, -67.9, -68, -90].map((top_c) => stepOf({ top_c })), [0, 1, 1, 2, 2, 3, 3])
 })
 
 test('the scale of heights is the one of the latitude of the storms in view', () => {

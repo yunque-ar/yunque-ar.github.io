@@ -11,6 +11,7 @@ from PIL import Image as Picture
 
 from tests.helpers import image
 from yunque import goes, render
+from yunque.height import LIMITS_C
 
 
 def pixel(picture, lat, lon):
@@ -65,6 +66,11 @@ def test_the_scale_of_the_page_has_the_colours_of_the_picture():
     for name, top in zip(("low", "step-1", "step-2", "step-3"), (-41, -56, -64, -80), strict=True):
         shown = bytes.fromhex(re.search(rf"--{name}: #(\w{{6}});", style)[1])
         assert np.abs(render.colour(np.array([top]))[0, :3].astype(int) - list(shown)).max() <= 4, name
+
+
+def test_the_page_and_the_picture_change_colour_at_the_same_temperatures():
+    page = (Path(__file__).parent.parent / "site" / "geo.js").read_text("utf-8")
+    assert tuple(map(float, re.search(r"STEPS_C = \[(.+?)\]", page)[1].split(","))) == LIMITS_C
 
 
 def test_the_picture_fades_out_at_the_edge_of_the_area():

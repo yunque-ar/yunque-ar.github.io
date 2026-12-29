@@ -109,12 +109,13 @@ button svg, :is(footer, #card, #town) summary svg { flex: none; width: 1rem; hei
 :is(footer, #card, #town) [open] > summary svg:last-child { rotate: -90deg; }
 .left { rotate: 180deg; }
 
-/* The colour of each level, from the scale of the image: the temperature of its cloud. */
-[data-level='moderate'] { --level: #f0802c; }
-[data-level='strong'] { --level: #ffc454; }
-[data-level='intense'] { --level: #ffecaa; }
-:is(h2, h3)[data-level]::before, [data-level] > h2::before {
-  content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.5em; border-radius: 3px; background: var(--level); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
+/* The colour that a cloud has on the map. */
+[data-step] { --step: var(--low); }
+[data-step='1'] { --step: var(--step-1); }
+[data-step='2'] { --step: var(--step-2); }
+[data-step='3'] { --step: var(--step-3); }
+span[data-step]::before, [data-step] > h2::before {
+  content: ''; display: inline-block; width: 0.8em; height: 0.8em; margin-right: 0.5em; border-radius: 3px; background: var(--step); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.25);
 }
 
 /* What is known, one fact per line: its icon and what it says. In the help, also where it comes from. */
@@ -126,7 +127,7 @@ button svg, :is(footer, #card, #town) summary svg { flex: none; width: 1rem; hei
 .tile.move { --tile: var(--move); color: var(--on-move); }
 .tile.flash { --tile: var(--flash); color: var(--on-flash); }
 .tile.core svg { fill: none; stroke: var(--flash); stroke-width: 3; }
-.tile.level { --tile: var(--level); color: #14161a; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
+.tile.level { --tile: var(--step); color: #14161a; box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
 .tile.fog { --tile: var(--ink); color: var(--panel); }
 .tile[data-risk] { --tile: var(--risk); color: #14161a; }
 /* In the unfolded parts of the help each one is a paragraph. */
@@ -195,11 +196,13 @@ h1 { align-self: end; min-width: 25.5rem; }
 .ramp { height: 8px; margin: 0.25rem 0 0.2rem; border-radius: 4px; background: linear-gradient(90deg, var(--step-1) 33.3%, var(--step-2) 0 66.6%, var(--step-3) 0); box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15); }
 .limits li:last-child { grid-column: 3; }
 
-/* The height of each colour, always in view. Each number is at the border where its colour starts. */
-#ruler { position: absolute; z-index: 1; top: calc(var(--button) + 28px); left: max(10px, env(safe-area-inset-left)); padding: 0.4rem 0.5rem 0.45rem; border: 1px solid var(--line); border-radius: var(--surface); background: var(--panel); font-size: 0.75rem; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
-#ruler figcaption { margin-bottom: 0.4rem; font-weight: 700; }
-#ruler ol { padding: 0.875rem 0 0.875rem 1.1rem; background: linear-gradient(var(--step-3) 25%, var(--step-2) 0 50%, var(--step-1) 0 75%, var(--low) 0) 0 / 0.75rem no-repeat; list-style: none; }
-#ruler li { display: grid; align-items: center; height: 1.75rem; }
+/* The height of each colour, always in view, in one line. Each number is where its colour starts. */
+#ruler { position: absolute; z-index: 1; top: calc(var(--button) + 26px); left: max(10px, env(safe-area-inset-left)); display: flex; align-items: center; gap: 0.4rem; padding: 3px 3px 3px 0.45rem; border: 1px solid var(--line); border-radius: var(--control); background: var(--panel); font-size: 0.75rem; line-height: 1; font-variant-numeric: tabular-nums; white-space: nowrap; pointer-events: none; }
+#ruler ol { display: flex; overflow: hidden; padding: 0; border-radius: 4px; list-style: none; font-weight: 700; }
+#ruler ol::before { content: ''; width: 0.6rem; background: var(--low); }
+#ruler li { min-width: 1.25rem; padding: 0.2rem 0.3rem; background: var(--step-1); color: #fff; }
+#ruler li:nth-child(n + 2) { background: var(--step-2); color: #14161a; }
+#ruler li:nth-child(3) { background: var(--step-3); }
 .cloudy #ruler, main:has(#notice:not([hidden])) #ruler { display: none; }
 
 /* The view of the clouds has a scale of its own, from the land of each map to its clouds: see `cloud` in site/mapstyle.js. */
@@ -738,7 +741,7 @@ nav { display: flex; gap: 0.5rem; }
     --ground: Canvas; --panel: Canvas; --raised: Canvas; --ink: CanvasText; --muted: CanvasText; --invert: 0;
     --move: Highlight; --on-move: HighlightText; --flash: CanvasText; --on-flash: Canvas;
   }
-  #alarm, .pin.car, .events ::before, .primary, .ramp, #ruler, .cover, .tile, #slider, #strength, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, :is(h2, h3)[data-level]::before, [data-level] > h2::before { forced-color-adjust: none; }
+  #alarm, .pin.car, .events ::before, .primary, .ramp, #ruler, .cover, .tile, #slider, #strength, #seal, label:has(:checked), [aria-pressed='true'], .counts li::before, span[data-step]::before, [data-step] > h2::before { forced-color-adjust: none; }
   .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: none; } /* the library brings its own for this */
 }
 @media (forced-colors: active) and (prefers-color-scheme: dark) { :root, [data-theme] { --invert: 1; } }
