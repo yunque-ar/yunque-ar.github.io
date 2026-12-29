@@ -26,7 +26,9 @@ const TOUCH_PX = 22
 const PIN_PX = 48 // the mark of a town, over its place
 const PORT_ZOOM = 6 // an airport opens with its region around, a bit closer than where its mark begins
 const STORM_ZOOM = 6.5 // closer than this, only a piece of a large storm fits
-const COUNTRY = [[-72, -40], [-48, -22]] // what "Ver todo el país" shows: Argentina and the south of Brazil
+const COUNTRY = [[-72, -40], [-48, -22]] // where the storms are: what the page opens on, with the south of Brazil
+const ARGENTINA = [[-73.6, -55.1], [-53.6, -21.8]] // what "Ver todo el país" shows, from Jujuy to Ushuaia
+const LOW_PX = 400 // the map of a phone on its side: Argentina does not fit in it
 const SMALL_PX = 480 // the shorter side of the map of a phone, upright or not: with the whole country in view its arrows are too short
 const THEME_KEY = 'yunque-map'
 const HINT_KEY = 'yunque-hint'
@@ -510,13 +512,22 @@ function openOnStorms() {
   if (points.length) goTo(points, STORM_ZOOM, { animate: false })
 }
 
-function showCountry() {
+/** Leaves what was chosen, and shows the country: `isWhole`, in the part of the map that the ruler and the buttons leave free. */
+function showCountry(isWhole) {
   moved = true // the storms that load later do not take the map away
   selected = airport = lost = null
+  if (isWhole && $('town').lastElementChild.offsetWidth >= map.getContainer().clientWidth / 2) $('town').open = false // it would cover a part
   drawCard()
   paintChosen()
-  map.fitBounds(COUNTRY, { padding: 10 })
-  view = null
+  fitCountry(isWhole)
+}
+
+function fitCountry(isWhole, options) {
+  const { clientWidth, clientHeight } = map.getContainer()
+  const { offsetTop, offsetHeight } = $('ruler')
+  if (isWhole && clientHeight > LOW_PX) map.fitBounds(ARGENTINA, { padding: { top: offsetTop + offsetHeight + 6, right: clientWidth < 640 ? 56 : 10, bottom: 36, left: 10 }, ...options })
+  else map.fitBounds(COUNTRY, { padding: 10, ...options })
+  view = () => fitCountry(isWhole, { animate: false })
 }
 
 const goToCell = (cell, also = []) => goTo([
@@ -1228,7 +1239,7 @@ function showClouds(on) {
   if (data) drawFrame()
   drawCard()
   drawNotice()
-  if (on) showCountry()
+  if (on) showCountry(false)
 }
 
 /** What the page remembers from the last visit; private windows may refuse to keep it. */
@@ -1314,7 +1325,7 @@ function start() {
     map[way] = (options, event) => zoom({ ...options, ...(isInView(chosenPlace()) && { around: chosenPlace() }) }, event)
   }
   map.addControl(new NavigationControl({ showCompass: false }), 'top-right')
-  map.addControl(control('country', 'Ver todo el país', showCountry), 'top-right') // the way back after a storm
+  map.addControl(control('country', 'Ver todo el país', () => showCountry(true)), 'top-right') // the way back after a storm
   map.addControl(control('cloud', SEE_CLOUDS, () => showClouds(!cloudy)), 'top-right')
   $('see-cloud').ariaPressed = 'false'
   map.addControl(control('half', 'Opacidad de las nubes', () => {
