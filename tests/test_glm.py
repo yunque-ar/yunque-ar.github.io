@@ -26,6 +26,7 @@ class Bucket:
 
     def __init__(self, broken=(), content=None):
         self.broken, self.content = set(broken), content or glm_file([-31.4], [-64.2])
+        self.asked = []
 
     def fetch(self, url):
         if "list-type" in url:
@@ -38,6 +39,7 @@ class Bucket:
             datetime.strptime(url.split("_s")[1][:13], "%Y%j%H%M%S").replace(tzinfo=UTC) - START
         ).total_seconds()
         assert 0 <= second < 600, "asked for a file outside the 10 minutes of the scan"
+        self.asked.append(second)
         if second in self.broken:
             raise goes.SatelliteError("broken file")
         return self.content
@@ -67,3 +69,18 @@ def test_some_missing_files_are_accepted_but_not_many():
 def test_a_file_that_is_not_what_it_should_be_counts_as_missing():
     with pytest.raises(goes.SatelliteError, match="0 of 30"):
         glm.flashes(START, fetch=Bucket(content=b"not a file").fetch)
+
+
+def test_the_latest_flashes_are_those_of_five_whole_minutes_that_are_already_stored():
+    for seconds, end in ((29, 8), (30, 9), (59, 9)):
+        bucket = Bucket()
+        found, until = glm.latest(START + timedelta(minutes=9, seconds=seconds), fetch=bucket.fetch)
+        assert (len(found), until) == (15, START + timedelta(minutes=end))
+        assert (min(bucket.asked), max(bucket.asked)) == ((end - 5) * 60, end * 60 - 20)
+
+
+def test_the_latest_flashes_need_almost_all_of_their_files():
+    now = START + timedelta(minutes=9, seconds=30)
+    assert len(glm.latest(now, fetch=Bucket(broken=[300]).fetch)[0]) == 14
+    with pytest.raises(goes.SatelliteError, match="13 of 15"):
+        glm.latest(now, fetch=Bucket(broken=[300, 400]).fetch)

@@ -78,6 +78,16 @@ def _flashes(start: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndar
         return None
 
 
+def _recent(now: datetime, read: Callable[[datetime], tuple[np.ndarray, datetime]]) -> dict | None:
+    """The lightning of the last minutes, newer than the image. Without it, no strong storm is announced."""
+    try:
+        flashes, end = read(now)
+    except goes.SatelliteError as error:
+        log.warning("no recent lightning: %s", error)
+        return None
+    return {"utc": tracks.iso(end), "places": motion.crowded(flashes)}
+
+
 def _heights(image: goes.Image, read: Callable[[goes.Image], np.ndarray]) -> np.ndarray | None:
     """Without the cloud height the map goes on, and the page does not mention it."""
     try:
@@ -161,6 +171,7 @@ def run(
     ceiling: Callable[[datetime], np.ndarray] = tropopause.read,
     covers: Callable[[goes.Image], np.ndarray] = clouds.probability,
     winds: Callable[[datetime], np.ndarray] = motion.steering,
+    fresh: Callable[[datetime], tuple[np.ndarray, datetime]] = glm.latest,
 ) -> int:
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
@@ -237,6 +248,7 @@ def run(
         "airports": None if reports is None else [a for a in reports if matters(a)],
         "cores": courses,  # in the order of the lines of the last frame
         "lightning": None if latest[0] is None else motion.carried(*latest),
+        "recent": _recent(now, fresh),
         **tracks.to_json(state),
     }
     json_path.write_text(json.dumps(payload, separators=(",", ":")), "utf-8", newline="\n")

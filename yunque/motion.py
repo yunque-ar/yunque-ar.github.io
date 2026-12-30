@@ -28,6 +28,7 @@ WIND_SHARE = 0.5  # against 1 for a lightning that matches perfectly
 LEVELS = ("700 mb", "500 mb")  # some 3 and 6 km high: the wind that carries a storm, below its anvil
 MOST_KMH = 500
 PLACE = 0.1  # degrees: the page gets the flashes of each place together, up to some 1,200 places
+SMALL_PLACE = 0.05  # the same, to count them: 96 of every 100 notices of a strong storm stay the same
 TOGETHER = 0.4  # the lightning of some 40 km goes the same way
 
 
@@ -115,15 +116,28 @@ def guide(
     return motion
 
 
-def carried(flashes: np.ndarray, guide: Callable[[float, float], Motion | None]) -> list[list[float]]:
-    """The lightning gathered by place: longitude, latitude, flashes, and speed to the east and north."""
+def gathered(flashes: np.ndarray, step: float) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """The flashes by place, of `step` degrees: the place, the middle of its flashes and how many they are."""
     places, which, counts = np.unique(
-        np.rint(flashes / PLACE).astype(int), axis=0, return_inverse=True, return_counts=True
+        np.rint(flashes / step).astype(int), axis=0, return_inverse=True, return_counts=True
     )
     middles = np.stack([np.bincount(which.ravel(), flashes[:, i]) for i in (0, 1)], axis=1) / counts[:, None]
+    return places, middles, counts
+
+
+def carried(flashes: np.ndarray, guide: Callable[[float, float], Motion | None]) -> list[list[float]]:
+    """The lightning gathered by place: longitude, latitude, flashes, and speed to the east and north."""
+    places, middles, counts = gathered(flashes, PLACE)
     course = cache(lambda row, col: guide(row * TOGETHER, col * TOGETHER) or (0.0, 0.0))
     boxes = np.rint(places * PLACE / TOGETHER).astype(int).tolist()
     return [
         [round(lon, 2), round(lat, 2), count, *(round(speed) for speed in course(*box))]
         for (lat, lon), count, box in zip(middles.tolist(), counts.tolist(), boxes, strict=True)
     ]
+
+
+def crowded(flashes: np.ndarray) -> list[list[float]]:
+    """The lightning of a few minutes, to count it around a town: longitude, latitude and flashes."""
+    _, middles, counts = gathered(flashes, SMALL_PLACE)
+    pairs = zip(middles.tolist(), counts.tolist(), strict=True)
+    return [[round(lon, 2), round(lat, 2), count] for (lat, lon), count in pairs]

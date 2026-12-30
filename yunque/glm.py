@@ -14,8 +14,10 @@ from yunque import goes
 log = logging.getLogger(__name__)
 
 WINDOW = timedelta(minutes=10)
-FILES = 30  # one every 20 s
-MIN_FILES = 27  # with fewer, a count would look low without being so
+LATEST = timedelta(minutes=5)
+STORED = timedelta(seconds=30)  # after it ends, a file takes up to this long to be there
+EVERY = timedelta(seconds=20)  # one file
+ENOUGH = 0.9  # of the files: with fewer, a count would look low without being so
 SOUTH = -52.0  # farther south the mapper sees little or nothing
 
 
@@ -31,7 +33,9 @@ def _read(content: bytes) -> np.ndarray:
     return at[good & inside]
 
 
-def flashes(start: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> np.ndarray:
+def flashes(
+    start: datetime, fetch: Callable[[str], bytes] = goes.fetch, window: timedelta = WINDOW
+) -> np.ndarray:
     """Latitude and longitude of each flash of the 10 minutes that a scan takes from its `start`, one per row.
 
     Argentina is scanned in the last 3 of them. With the 10 minutes before the start, the storms had moved on.
@@ -44,9 +48,16 @@ def flashes(start: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> np.n
             log.warning("skipping one lightning file: %s", error)
             return None
 
-    keys = goes.product_keys("GLM-L2-LCFA", start, start + WINDOW, fetch)
+    keys = goes.product_keys("GLM-L2-LCFA", start, start + window, fetch)
     with ThreadPoolExecutor(8) as pool:
         found = [f for f in pool.map(one, keys) if f is not None]
-    if len(found) < MIN_FILES:
-        raise goes.SatelliteError(f"only {len(found)} of {FILES} lightning files from {start:%H:%M} UTC")
+    files = window // EVERY
+    if len(found) < ENOUGH * files:
+        raise goes.SatelliteError(f"only {len(found)} of {files} lightning files from {start:%H:%M} UTC")
     return np.concatenate(found)
+
+
+def latest(now: datetime, fetch: Callable[[str], bytes] = goes.fetch) -> tuple[np.ndarray, datetime]:
+    """The flashes of the last 5 minutes that are already stored, and when those minutes ended."""
+    end = (now - STORED).replace(second=0, microsecond=0)
+    return flashes(end - LATEST, fetch, LATEST), end

@@ -87,3 +87,4 @@ def test_the_lightning_is_gathered_by_place_with_the_course_of_its_storm():
 
 def test_no_lightning_is_no_place():
     assert motion.carried(np.empty((0, 2)), lambda lat, lon: (1, 1)) == []
+    assert motion.crowded(np.empty((0, 2))) == []

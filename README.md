@@ -291,6 +291,27 @@ came to a town that had none within 15 km:
   the answer was right and the way to "Mi ruta" are behind "Más datos". The buttons of the zoom and a phone that turns keep in
   view what was chosen, a storm too.
 
+### It may get strong
+
+`cells.json` also brings the flashes of the latest 5 minutes that are already stored, newer than the image, gathered by 0.05
+degrees (`recent`: `glm.latest` and `motion.crowded`): some 1,000 places and 4 KB compressed. With 40 flashes or more within 15 km
+of the chosen town, the page says "Puede ponerse fuerte" for 20 minutes at most (`strongSince` in `site/town.js` of the page).
+
+Measured on twelve nights of 2026 over 650 Argentine towns. "Strong" is 50 flashes or more within 10 km in 5 minutes, some
+time in the next 40. The rule was chosen with the nights of 1, 8, 13, 18 and 22 December. These are the seven apart (7 and
+31 October, 3, 13 and 16 November, 23 and 24 December), with 212 strong storms:
+
+| Data renewed every | Notices that came true | Strong storms announced | 5 minutes before or more | 10 or more |
+|---|---|---|---|---|
+| 10 minutes, as now | 35% | 54% | 34% | 18% |
+| 5 minutes | 40% | 68% | 42% | 23% |
+| 1 minute | 43% | 80% | 54% | 30% |
+
+- Any flash within 15 km, taken as such a notice, came true 11% of the times.
+- To ask also for the count to double in a few minutes added nothing.
+- Gathered by place, 96 of every 100 notices are the same as with each flash on its own. The table is with each on its own.
+- It counts lightning: rain, hail and wind were not measured.
+
 ## The trip
 
 "Mi ruta" takes two towns and an hour (`site/trip.js`, and `site/trip-panel.js` for the page). The road comes from OSRM on

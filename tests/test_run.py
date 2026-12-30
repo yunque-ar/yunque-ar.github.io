@@ -73,10 +73,23 @@ def windless(utc):
     raise goes.SatelliteError("no run of the model")
 
 
+def quiet(now):
+    """No flash in the latest minutes."""
+    return np.empty((0, 2)), now
+
+
 def execute(
-    out, now, bucket, flashes=lightning, heights=high, tropopause=ceiling, covers=clear, winds=windless
+    out,
+    now,
+    bucket,
+    flashes=lightning,
+    heights=high,
+    tropopause=ceiling,
+    covers=clear,
+    winds=windless,
+    latest=quiet,
 ):
-    sources = bucket.keys, bucket.download, flashes, lambda _: [], heights, tropopause, covers, winds
+    sources = bucket.keys, bucket.download, flashes, lambda _: [], heights, tropopause, covers, winds, latest
     return run.run(out, now, *sources)
 
 
@@ -169,6 +182,7 @@ def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hour
         ceiling=ceiling,
         covers=clear,
         winds=windless,
+        fresh=quiet,
     )
     times = [f["utc"] for f in read(tmp_path)["frames"]]
     assert times == ["2026-12-23T00:30:00Z", "2026-12-23T00:40:00Z", "2026-12-23T00:50:00Z"]
@@ -253,7 +267,9 @@ TURN = {"from_deg": 140, "to_deg": 270, "from_utc": "2026-12-22T21:00:00Z", "to_
 
 def with_airports(out, now, airports):
     bucket, reports = Bucket(), lambda _: airports
-    return run.run(out, now, bucket.keys, bucket.download, lightning, reports, high, ceiling, clear)
+    return run.run(
+        out, now, bucket.keys, bucket.download, lightning, reports, high, ceiling, clear, windless, quiet
+    )
 
 
 def test_only_the_airports_near_a_cell_are_published(tmp_path):
@@ -415,6 +431,23 @@ def test_all_the_lightning_of_the_latest_image_is_published_with_its_course(tmp_
     for lon, lat, _, east, north in lightning:
         assert (lon, lat) == (pytest.approx(-64.2, abs=0.3), pytest.approx(-31.4, abs=0.3))
         assert (east, north) == (pytest.approx(28.5, abs=5), pytest.approx(0, abs=5))
+
+
+def test_the_latest_flashes_are_published_by_place_with_their_time(tmp_path):
+    def latest(now):
+        return np.array([[-31.401, -64.202], [-31.399, -64.198], [-33.0, -61.0]]), now - timedelta(minutes=1)
+
+    execute(tmp_path, NOON + timedelta(minutes=12), Bucket(), latest=latest)
+    recent = read(tmp_path)["recent"]
+    assert recent == {"utc": "2026-12-22T22:11:00Z", "places": [[-61.0, -33.0, 1], [-64.2, -31.4, 2]]}
+
+
+def test_the_map_goes_on_without_the_latest_flashes(tmp_path):
+    def broken(_):
+        raise goes.SatelliteError("no lightning")
+
+    assert execute(tmp_path, NOON, Bucket(), latest=broken) == run.FRAMES
+    assert read(tmp_path)["recent"] is None
 
 
 def test_the_tropopause_is_published_and_the_map_goes_on_without_it(tmp_path):
