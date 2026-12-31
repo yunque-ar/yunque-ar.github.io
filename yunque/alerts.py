@@ -31,7 +31,7 @@ LEVELS = {"Moderate": "yellow", "Severe": "orange", "Extreme": "red"}
 MOST_NEW = 150
 MOST_FAILED = 5  # after these the site is down or has had enough: the rest waits for the next run
 MAX_BYTES = 2_000_000
-READING = 2  # how documents are read: what was kept from another way is read again, once
+READING = 3  # how documents are read: what was kept from another way is read again, once
 UNREADABLE = (ET.ParseError, ValueError, LookupError, OverflowError, TypeError, AttributeError)
 
 
@@ -97,7 +97,10 @@ def _alert(content: bytes, link: str, now: datetime) -> dict | None:
     info = root.find(f"{CAP}info")
     if root.findtext(f"{CAP}status") != "Actual" or root.findtext(f"{CAP}msgType") == "Cancel":
         return None
-    level = LEVELS.get(info.findtext(f"{CAP}severity"))
+    severity = info.findtext(f"{CAP}severity")
+    if severity is None:  # without it nobody knows if it is an alert
+        raise ValueError("no severity")
+    level = LEVELS.get(severity)
     if level is None or "TORMENTA" not in info.findtext(f"{CAP}event").upper():
         return None
     short, told = SHORT in link, info.findtext(f"{CAP}description") or ""
@@ -121,8 +124,10 @@ def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goe
     """The alerts in force or to come. Only what the indexes list, and only what is new is downloaded."""
     links, pending = _links(fetch(INDEX, tries=2, timeout=30)), 0
     known: dict[str, dict | None] = {}
+    unread: set[str] = set()  # read but not understood: not asked again, and never taken as no alert
     if previous and previous.get("reading") == READING:
-        known = dict.fromkeys(previous["silent"])
+        unread = set(previous["unread"])
+        known = dict.fromkeys([*previous["silent"], *unread])
         for alert in previous["alerts"]:
             known |= dict.fromkeys(alert["sources"], {k: v for k, v in alert.items() if k != "sources"})
     try:
@@ -154,6 +159,7 @@ def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goe
                 except UNREADABLE as error:
                     log.warning("alert not understood, %s: %r", link, error)
                     known[link] = None
+                    unread.add(link)
                 return
         failed.append(link)
 
@@ -161,21 +167,24 @@ def read(previous: dict | None, now: datetime, fetch: Callable[..., bytes] = goe
         list(pool.map(one, new[:MOST_NEW]))
 
     told: dict[str, dict] = {}  # the same alert comes in the lists of several regions
-    silent = []
+    silent, lost = [], []
     for link in links:
         alert = known.get(link)
         if alert and alert["to_utc"] > iso(now):
             told.setdefault(json.dumps(alert, sort_keys=True), {**alert, "sources": []})["sources"].append(
                 link
             )
+        elif link in unread:
+            lost.append(link)
         elif link in known:
             silent.append(link)
     return {
         "reading": READING,
         "checked_utc": iso(now),
-        "pending": pending + len(failed),
+        "pending": pending + len(failed) + len(lost),
         "alerts": list(told.values()),
         "silent": silent,
+        "unread": lost,
     }
 
 

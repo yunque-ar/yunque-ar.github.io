@@ -243,7 +243,25 @@ def test_what_could_not_be_read_is_counted_and_asked_again():
 def test_a_damaged_document_does_not_stop_the_others(damaged):
     found = alerts.read(None, NOW, smn(a=damaged, b=cap()))
     assert len(found["alerts"]) == 1
-    assert found["pending"] == 0  # it was read: asking again would not mend it
+    assert found["pending"] == 1  # nobody knows what it says, so the page cannot say there are no alerts
+
+
+@pytest.mark.parametrize(
+    "damaged", [cap(area="nowhere"), cap().replace(b"<severity>Moderate</severity>", b"")]
+)
+def test_what_is_not_understood_stays_counted_without_asking_again(damaged):
+    site = smn(a=damaged)
+    first = alerts.read(None, NOW, site)
+    del site.pages[storm("a")[1]]  # asking for it again would raise
+    again = alerts.read(first, NOW + timedelta(minutes=10), site)
+    assert (first["alerts"], first["pending"]) == ([], 1)
+    assert (again["alerts"], again["pending"]) == ([], 1)
+
+
+def test_what_was_not_understood_is_forgotten_when_it_leaves_the_list():
+    first = alerts.read(None, NOW, smn(a=cap(area="nowhere")))
+    again = alerts.read(first, NOW + timedelta(minutes=10), smn(b=cap()))
+    assert (again["pending"], again["unread"]) == (0, [])
 
 
 def test_no_more_than_what_the_site_allows(monkeypatch):
