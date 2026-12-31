@@ -213,6 +213,41 @@ def test_restore_without_a_published_site_starts_from_zero(tmp_path):
     assert not (tmp_path / "b" / "data" / "cells.json").exists()
 
 
+def test_restore_goes_on_without_an_older_picture_that_is_gone(tmp_path):
+    published, fresh = tmp_path / "a", tmp_path / "b"
+    execute(published, NOON, Bucket())
+    (published / "data" / "alerts.json").write_text('{"alerts":[]}', "utf-8")
+    before = read(published)
+    gone, clouds = before["frames"][0]["url"], before["frames"][1]["clouds"]
+    (published / "data" / gone).unlink()
+    (published / "data" / clouds).unlink()
+    run.restore(published.as_uri(), fresh)
+    after = read(fresh)
+    assert [f["utc"] for f in after["frames"]] == [f["utc"] for f in before["frames"][1:]]
+    assert after["frames"][0]["clouds"] is None
+    assert after["cells"] == before["cells"]
+    assert (fresh / "data" / "alerts.json").exists()
+
+
+def test_restore_gives_up_on_a_site_that_is_down(tmp_path):
+    published, fresh = tmp_path / "a", tmp_path / "b"
+    execute(published, NOON, Bucket())
+    for frame in read(published)["frames"][: run.MOST_LOST + 1]:
+        (published / "data" / frame["url"]).unlink()
+    run.restore(published.as_uri(), fresh)
+    assert not (fresh / "data" / "cells.json").exists()
+
+
+def test_restore_without_the_latest_picture_draws_again_and_keeps_the_alerts(tmp_path):
+    published, fresh = tmp_path / "a", tmp_path / "b"
+    execute(published, NOON, Bucket())
+    (published / "data" / "alerts.json").write_text('{"alerts":[]}', "utf-8")
+    (published / "data" / read(published)["frames"][-1]["url"]).unlink()
+    run.restore(published.as_uri(), fresh)
+    assert not (fresh / "data" / "cells.json").exists()
+    assert (fresh / "data" / "alerts.json").exists()
+
+
 @pytest.mark.parametrize("name", run.PICTURES)
 def test_restore_ignores_frame_names_that_leave_the_folder(tmp_path, name):
     published, fresh = tmp_path / "a", tmp_path / "b"
