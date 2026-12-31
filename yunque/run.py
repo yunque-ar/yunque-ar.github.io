@@ -209,7 +209,7 @@ def run(
     tropopause_c, wind = _tropopause(now, ceiling), _winds(now, winds)
     flashes_of = cache(lambda start: _flashes(start, flashes))  # each image looks at those before it too
     drawn: dict[str, bytes] = {}
-    added = 0
+    added = incomplete = 0
     scale: list[list[float]] = []  # the height of each colour in the latest image
     outside = None  # flashes far from every cell in the latest image
     courses: list[dict] = []  # of the active cores of the latest image
@@ -218,6 +218,7 @@ def run(
             image = download(key)
         except goes.SatelliteError as error:
             log.warning("skipping one image: %s", error)
+            incomplete += isinstance(error, goes.IncompleteImage)
             continue
         starts = [image.utc - timedelta(minutes=m) for m in (0, *motion.BACK_MIN)]
         with ThreadPoolExecutor() as pool:
@@ -247,6 +248,10 @@ def run(
         latest = seen, guide
         added += 1
         log.info("%s: %d cells", tracks.iso(image.utc), len(state.tracks))
+    if not drawn and incomplete == len(new) and state.utc is not None:
+        # The satellite answers and its images have holes: the page keeps the last whole one, which it
+        # shows as late, and the alerts that are published after this still go out.
+        return 0
     if not drawn:
         raise goes.SatelliteError(f"none of the {len(new)} new images could be read")
 

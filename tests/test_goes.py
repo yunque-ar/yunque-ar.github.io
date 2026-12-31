@@ -122,6 +122,17 @@ def test_an_image_that_is_mostly_missing_is_rejected():
         goes.read_crop(buffer, datetime(2026, 12, 22, tzinfo=UTC))
 
 
+def test_an_image_with_a_hole_in_the_map_is_rejected():
+    # A storm inside the hole would be missing, and the map would look clear there.
+    buffer = fake_file()
+    with h5py.File(buffer, "r+") as f:
+        rows, cols = goes._crop_slices(goes.axis(f["y"]), goes.axis(f["x"]))
+        f["CMI"][rows.start : rows.start + (rows.stop - rows.start) // 20, cols] = -1
+    buffer.seek(0)
+    with pytest.raises(goes.IncompleteImage, match="missing"):
+        goes.read_crop(buffer, datetime(2026, 12, 22, tzinfo=UTC))
+
+
 def test_a_download_larger_than_the_limit_is_rejected(monkeypatch):
     monkeypatch.setattr(goes, "MAX_BYTES", 10)
     monkeypatch.setattr(goes.urllib.request, "urlopen", lambda *a, **k: io.BytesIO(b"x" * 11))
