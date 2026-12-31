@@ -26,6 +26,7 @@ log = logging.getLogger("yunque")
 METHOD = 6
 FRAMES = 12
 KEEP_TURNS = 5000  # about 1 MB; the page never reads this file
+MOST_LOST = 5  # pictures of the published page that may fail before it is taken as down
 LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publishes late
 
 # 80th percentile of the error in scripts/backtest.py (see README): 40.3 and 68.6 km.
@@ -284,24 +285,52 @@ def run(
     return added
 
 
+def _restore_pictures(base: str, frames: list[dict]) -> dict[str, bytes] | None:
+    """The pictures of some frames that can be read, or None when too many cannot."""
+    pictures, lost = {}, 0
+    for url in _pictures(frames):
+        try:
+            pictures[url] = goes.fetch(f"{base}/{url}", tries=2)
+        except goes.SatelliteError as error:
+            log.warning("no %s to continue from: %s", url, error)
+            lost += 1
+            if lost > MOST_LOST:
+                return None  # the site is down: asking for the rest could take longer than a run may
+    return pictures
+
+
 def restore(site_url: str, out: Path) -> None:
-    """Brings back the data of the published page, all of it or nothing."""
+    """Brings back the data of the published page. An older picture that cannot be read is left out;
+    without the latest one the images start from zero. The alerts and the turns do not depend on them."""
     base = f"{site_url.rstrip('/')}/data"
-    try:
-        raw = goes.fetch(f"{base}/cells.json", tries=2)
-        pictures = {u: goes.fetch(f"{base}/{u}", tries=2) for u in _pictures(json.loads(raw)["frames"])}
-    except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:
-        log.warning("no published data to continue from, starting from zero: %s", error)
-        return
-    (out / "data" / "frames").mkdir(parents=True, exist_ok=True)
-    for url, content in pictures.items():
-        (out / "data" / url).write_bytes(content)
-    (out / "data" / "cells.json").write_bytes(raw)
+    (out / "data").mkdir(parents=True, exist_ok=True)
     for name in ("turns.json", "alerts.json"):
         try:
             (out / "data" / name).write_bytes(goes.fetch(f"{base}/{name}", tries=2))
         except goes.SatelliteError as error:
             log.warning("no %s to continue from: %s", name, error)
+    try:
+        raw = goes.fetch(f"{base}/cells.json", tries=2)
+        data = json.loads(raw)
+        frames = list(data["frames"])
+        pictures = _restore_pictures(base, frames)
+        if pictures is None or not frames or frames[-1]["url"] not in pictures:
+            log.warning("no published images to continue from, starting from zero")
+            return
+    except (goes.SatelliteError, ValueError, KeyError, TypeError) as error:
+        log.warning("no published data to continue from, starting from zero: %s", error)
+        return
+    if set(_pictures(frames)) - pictures.keys():
+        data["frames"] = [
+            {k: None if k in PICTURES and v not in pictures else v for k, v in f.items()}
+            for f in frames
+            if f["url"] in pictures
+        ]
+        raw = json.dumps(data, separators=(",", ":")).encode()
+    (out / "data" / "frames").mkdir(exist_ok=True)
+    for url, content in pictures.items():
+        (out / "data" / url).write_bytes(content)
+    (out / "data" / "cells.json").write_bytes(raw)
 
 
 def publish_site(out: Path, site: Path = SITE) -> None:
