@@ -459,6 +459,8 @@ They are for Argentina only: for a town or a trip abroad the page says so, not t
 - Each run asks for the two lists of the feed and only for the documents that it does not have yet. The SMN allows 200
   requests every 10 minutes. The first run needs two rounds.
 - If the feed fails, the last alerts stay published with the hour of their reading, and the page says when it is old.
+- A document that arrives but cannot be understood is counted as not read while the feed lists it, so that the page does
+  not say that there are no alerts. It is not asked for again.
 - The SMN writes its hours in UTC and labels them as those of Argentina (−03:00). A document that says it was sent after
   its server saved it is read as UTC.
 - The map shows a triangle for each area with an alert in force or that starts in the next 24 hours.
