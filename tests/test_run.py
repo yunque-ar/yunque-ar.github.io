@@ -186,6 +186,8 @@ def test_after_a_long_outage_the_old_pictures_are_not_shown_as_the_last_two_hour
         covers=clear,
         winds=windless,
         fresh=quiet,
+        around=bucket.download,
+        around_covers=clear,
     )
     times = [f["utc"] for f in read(tmp_path)["frames"]]
     assert times == ["2026-12-23T00:30:00Z", "2026-12-23T00:40:00Z", "2026-12-23T00:50:00Z"]
@@ -270,9 +272,8 @@ TURN = {"from_deg": 140, "to_deg": 270, "from_utc": "2026-12-22T21:00:00Z", "to_
 
 def with_airports(out, now, airports):
     bucket, reports = Bucket(), lambda _: airports
-    return run.run(
-        out, now, bucket.keys, bucket.download, lightning, reports, high, ceiling, clear, windless, quiet
-    )
+    sources = bucket.keys, bucket.download, lightning, reports, high, ceiling, clear, windless, quiet
+    return run.run(out, now, *sources, bucket.download, clear)
 
 
 def test_only_the_airports_near_a_cell_are_published(tmp_path):
