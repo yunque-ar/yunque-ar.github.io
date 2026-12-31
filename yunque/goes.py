@@ -45,11 +45,17 @@ CLOUD_M = 12_000.0
 
 KELVIN = 273.15
 MAX_BYTES = 100_000_000  # an image is about 24 MB
-MAX_MISSING = 0.5  # with less than half of the area, "no storms" could be false
+MAX_MISSING = 0.5  # of the areas that are only drawn around the map
+# Of the map, where a storm in a missing part would not be seen. A whole image lacks 0.36%.
+MAX_MISSING_MAP = 0.01
 
 
 class SatelliteError(Exception):
     """The satellite image cannot be fetched or is not what this reader expects."""
+
+
+class IncompleteImage(SatelliteError):
+    """Too much of the area is missing from the image."""
 
 
 @dataclass(frozen=True)
@@ -204,8 +210,9 @@ def read_area(
     except (OSError, KeyError) as error:
         raise SatelliteError(f"cannot read the image of {utc:%Y-%m-%d %H:%M} UTC: {error}") from error
     missing = float(np.isnan(values).mean())
-    if missing > MAX_MISSING:
-        raise SatelliteError(f"{missing:.0%} of the image of {utc:%Y-%m-%d %H:%M} UTC is missing")
+    # The finder of storms reads the image of the map; the clouds and the wide picture are only drawn.
+    if missing > (MAX_MISSING_MAP if (name, area) == ("CMI", MAP) else MAX_MISSING):
+        raise IncompleteImage(f"{missing:.1%} of the image of {utc:%Y-%m-%d %H:%M} UTC is missing")
     return values, y[rows], x[cols]
 
 

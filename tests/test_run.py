@@ -139,6 +139,20 @@ def test_one_broken_image_does_not_stop_the_run(tmp_path):
     assert read(tmp_path)["image_utc"] == "2026-12-22T22:20:00Z"
 
 
+def test_a_run_with_only_incomplete_images_goes_on_with_the_last_result(tmp_path):
+    # It must not fail: the alerts are published after it.
+    execute(tmp_path, NOON, Bucket())
+    before = snapshot(tmp_path)
+    bucket = Bucket()
+
+    def holed(key):
+        raise goes.IncompleteImage("5% of the image is missing")
+
+    bucket.download = holed
+    assert execute(tmp_path, NOON + timedelta(minutes=10), bucket) == 0
+    assert snapshot(tmp_path) == before
+
+
 def test_a_run_without_any_readable_image_fails_and_keeps_the_last_result(tmp_path):
     execute(tmp_path, NOON, Bucket())
     before = snapshot(tmp_path)

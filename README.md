@@ -580,6 +580,8 @@ without a key, for the 52 airports of `NAMES` in `yunque/metar.py`. Measured ove
 - An email tells when the page stops being published: each publication checks in with a cron monitor of
   [Sentry](https://sentry.io), which calls after half an hour of silence. It needs the secret `SENTRY_DSN` (without it
   nothing is sent) and an alert for the monitor `yunque-publish` that acts at most once every 24 hours.
+- An image that lacks more than 1% of the map area is not used: a storm inside the missing part would look like a clear sky.
+  The page keeps the last whole image and shows it as late. The alerts are still updated.
 
 ## Credits
 
