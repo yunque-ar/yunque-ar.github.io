@@ -39,15 +39,17 @@ def test_the_map_area_is_left_to_its_own_picture_and_both_meet_with_no_gap():
     assert pixel(picture, -34, -60)[3] <= 1  # the 128 colours round it
     for lat, lon in ((-3, -60), (-34, -90), (-34, -30), (-63, -60)):
         assert pixel(picture, lat, lon)[3] > 180
-    own = render._fade()
-    across = render._fade(wide.SHEET)
+    lone = 0.93  # the opacity of a storm
+    own = render._fade(np.full((render.HEIGHT, render.WIDTH), lone))
+    across = render._fade(np.full((wide.SHEET.height, wide.SHEET.width), lone), wide.SHEET)
     lats, lons = render._centres(*wide.SHEET)
     row = np.abs(lats + 34).argmin()
     middle = own[own.shape[0] // 2]
     at = (lons - goes.WEST) / (goes.EAST - goes.WEST) * render.WIDTH - 0.5
-    both = across[row] + np.interp(at, np.arange(render.WIDTH), middle, left=0, right=0)
+    over = np.interp(at, np.arange(render.WIDTH), middle, left=0, right=0)
+    both = 1 - (1 - 0.9 * over) * (1 - 0.9 * across[row])  # the page draws one over the other, not whole
     inland = np.abs(lons + 61.5) < 30
-    assert both[inland] == pytest.approx(1, abs=0.03)
+    assert both[inland] == pytest.approx(0.9 * lone, abs=0.03)
 
 
 def test_the_cold_of_antarctica_is_never_drawn_as_a_storm():
@@ -80,7 +82,7 @@ def test_a_storm_is_in_the_same_place_in_the_two_pictures():
 
 
 def test_it_fades_out_before_the_place_where_the_satellite_sees_only_streaks():
-    drawn_part = render._fade(wide.SHEET)
+    drawn_part = render._fade(np.ones((wide.SHEET.height, wide.SHEET.width)), wide.SHEET)
     lats, lons = render._centres(*wide.SHEET)
 
     def at(lat, lon):

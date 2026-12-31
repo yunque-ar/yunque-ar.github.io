@@ -14,6 +14,7 @@ from yunque.height import LIMITS_C
 WIDTH = 1692  # 58 pixels per degree, finer than the satellite, for smooth edges when the map is enlarged
 LIMB = (0.22, 0.3)  # how high the satellite is over a place, as a sine: under it the pixels are streaks
 FADE = 40  # map pixels over which the picture fades out at the edge of the area
+SHOWN = 0.9  # how much of a picture the page lets through (`sky` and `cloud`), to join two of them
 COLOURS = 128  # about 400 KB a frame, like a lossy WebP, but without its pink and green halos
 
 # The picture of the clouds: a single colour, stronger where a cloud is surer and higher.
@@ -103,17 +104,19 @@ def _ramps(i: np.ndarray, n: int) -> np.ndarray:
     return np.clip(np.minimum(i, n - 1 - i) / FADE, 0, 1)
 
 
-def _fade(on: Sheet | None = None) -> np.ndarray:
-    """How much is drawn of each pixel. A wide picture leaves out what the one of the map area draws."""
+def _fade(opacity: np.ndarray, on: Sheet | None = None, whole: float = 1) -> np.ndarray:
+    """Fades a picture out at its edges. A wide one leaves out what the one of the map area draws over it."""
     if on is None:
-        return np.outer(_ramps(np.arange(HEIGHT), HEIGHT), _ramps(np.arange(WIDTH), WIDTH))
-    whole = np.outer(_ramps(np.arange(on.height), on.height), _ramps(np.arange(on.width), on.width))
+        return opacity * np.outer(_ramps(np.arange(HEIGHT), HEIGHT), _ramps(np.arange(WIDTH), WIDTH))
+    edges = np.outer(_ramps(np.arange(on.height), on.height), _ramps(np.arange(on.width), on.width))
     lat, lon = _centres(*on)
     height = np.outer(np.cos(np.radians(lat)), np.cos(np.radians(lon - goes.LON_0)))
-    whole *= np.clip((height - LIMB[0]) / (LIMB[1] - LIMB[0]), 0, 1)
+    edges *= np.clip((height - LIMB[0]) / (LIMB[1] - LIMB[0]), 0, 1)
     rows = (_TOP - _mercator(lat)) / (_TOP - _BOTTOM) * HEIGHT - 0.5
     cols = (lon - goes.WEST) / (goes.EAST - goes.WEST) * WIDTH - 0.5
-    return whole * (1 - np.outer(_ramps(rows, HEIGHT), _ramps(cols, WIDTH)))
+    above = opacity * np.outer(_ramps(rows, HEIGHT), _ramps(cols, WIDTH))
+    # Two half pictures, one over the other, hide less than a whole one: with only the rest, the edge is seen.
+    return edges * (opacity - above) / (1 - SHOWN * above / whole)
 
 
 def _on_map(
@@ -134,7 +137,7 @@ def _ramp(values: np.ndarray, zero: float, one: float) -> np.ndarray:
 def frame(image: goes.Image, on: Sheet | None = None) -> bytes:
     """WebP of the whole map area, or of another one."""
     rgba = colour(_on_map(image.top_c, image, on=on))
-    rgba[..., 3] = (rgba[..., 3] * _fade(on)).round()
+    rgba[..., 3] = _fade(rgba[..., 3], on, whole=255).round()
     buffer = io.BytesIO()
     few = Picture.fromarray(rgba, "RGBA").quantize(COLOURS, Picture.Quantize.FASTOCTREE)
     few.convert("RGBA").save(buffer, "WEBP", lossless=True, method=4)
@@ -149,10 +152,10 @@ def clouds(image: goes.Image, probability: np.ndarray, on: Sheet | None = None) 
     # A high cloud also hides what is behind it as seen from the satellite: that place is not drawn as clear.
     low = _ramp(_on_map(smooth, image, LOW_M, on), 0.3, 0.9)
     high = _ramp(_on_map(smooth, image, on=on), 0.3, 0.9) * _ramp(top, -10, -30)
-    tone = np.maximum(low, high) * (LOW_TONE + (1 - LOW_TONE) * _ramp(top, 5, -55)) * _fade(on)
+    tone = np.maximum(low, high) * (LOW_TONE + (1 - LOW_TONE) * _ramp(top, 5, -55))
     rgba = np.empty((*tone.shape, 4), dtype="u1")
     rgba[..., :3] = CLOUD
-    rgba[..., 3] = ((tone * CLOUD_TONES).round() * (255 / CLOUD_TONES)).round()
+    rgba[..., 3] = ((_fade(tone, on) * CLOUD_TONES).round() * (255 / CLOUD_TONES)).round()
     buffer = io.BytesIO()
     Picture.fromarray(rgba, "RGBA").save(buffer, "WEBP", lossless=True, exact=True, method=4)
     return buffer.getvalue()
