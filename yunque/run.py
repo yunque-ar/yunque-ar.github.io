@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from yunque import alerts, cells, clouds, glm, goes, height, metar, motion, render, tracks, tropopause
+from yunque import alerts, cells, clouds, glm, goes, height, metar, motion, render, tracks, tropopause, wide
 
 log = logging.getLogger("yunque")
 
@@ -30,17 +30,19 @@ LOOKBACK = timedelta(minutes=140)  # enough for 12 images even when NOAA publish
 
 # 80th percentile of the error in scripts/backtest.py (see README): 40.3 and 68.6 km.
 MARGINS_KM = {"30": 41, "60": 69}
-BOUNDS = {"west": goes.WEST, "south": goes.SOUTH, "east": goes.EAST, "north": goes.NORTH}
+BOUNDS = goes.MAP._asdict()
+WIDE_BOUNDS = wide.AREA._asdict()
+PICTURES = ("url", "clouds", "wide", "wide_clouds")  # of a frame. Only the first one is always there
 
 SITE = Path(__file__).parent.parent / "site"
 # What is published now: the page is at https://yunque-ar.pages.dev, that reads data/ from here.
 MOVED = SITE.parent / "moved"
-FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z(-clouds)?\.webp")
+FRAME_URL = re.compile(r"frames/\d{8}T\d{4}Z(-wide)?(-clouds)?\.webp")
 
 
 def _pictures(frames: list[dict]) -> list[str]:
-    """The files of some frames: the storms and, unless they could not be read, the clouds."""
-    urls = [url for f in frames for url in (f["url"], f.get("clouds")) if url is not None]
+    """The files of some frames: the storms and, if they could be read, the clouds and the wide ones."""
+    urls = [url for f in frames for url in (f["url"], *map(f.get, PICTURES[1:])) if url is not None]
     if not all(FRAME_URL.fullmatch(url) for url in urls):
         raise ValueError("unexpected frame name")
     return urls
@@ -58,6 +60,8 @@ def _load_previous(path: Path, now: datetime) -> tuple[tracks.State, list[dict]]
             log.info("previous data was worked out in another way or over another area, starting from zero")
             return zero, []
         state, frames = tracks.from_json(data), list(data["frames"])
+        if data.get("wide_bounds") != WIDE_BOUNDS:
+            frames = [{k: v for k, v in f.items() if not k.startswith("wide")} for f in frames]
         if state.utc is None or state.utc > now:  # also fails without a time zone
             raise ValueError(f"impossible image time: {state.utc}")
         if not isinstance(state.next_id, int):
@@ -104,6 +108,18 @@ def _clouds(image: goes.Image, read: Callable[[goes.Image], np.ndarray]) -> byte
     except goes.SatelliteError as error:
         log.warning("no clouds: %s", error)
         return None
+
+
+def _around(key: str, name: str, read: Callable, covers: Callable) -> dict[str, bytes]:
+    """The wide pictures of one image by the name of their file. Without them there is only the map area."""
+    drawn = {}
+    try:
+        image = read(key)
+        drawn[f"{name}-wide.webp"] = render.frame(image, wide.SHEET)
+        drawn[f"{name}-wide-clouds.webp"] = render.clouds(image, covers(image), wide.SHEET)
+    except goes.SatelliteError as error:
+        log.warning("no wide picture: %s", error)
+    return drawn
 
 
 def _tropopause(now: datetime, read: Callable[[datetime], np.ndarray]) -> np.ndarray | None:
@@ -172,6 +188,8 @@ def run(
     covers: Callable[[goes.Image], np.ndarray] = clouds.probability,
     winds: Callable[[datetime], np.ndarray] = motion.steering,
     fresh: Callable[[datetime], tuple[np.ndarray, datetime]] = glm.latest,
+    around: Callable[[str], goes.Image] = wide.read,
+    around_covers: Callable[[goes.Image], np.ndarray] = wide.cover,
 ) -> int:
     """Processes every image that is not published yet. Returns how many were added."""
     data_dir = out / "data"
@@ -217,9 +235,14 @@ def run(
         if cover := _clouds(image, covers):
             cover_url = f"{name}-clouds.webp"
             drawn[cover_url] = cover
+        extra = _around(key, name, around, around_covers)
+        drawn |= extra
         lines = None if seen is None else cells.active_cores(image, seen)
         courses = [_course(line, guide) for line in lines or []]
-        frames = [*frames, {"utc": tracks.iso(image.utc), "url": url, "clouds": cover_url, "cores": lines}]
+        shown = {"utc": tracks.iso(image.utc), "url": url, "clouds": cover_url, "cores": lines}
+        for kind, end in (("wide", "-wide.webp"), ("wide_clouds", "-wide-clouds.webp")):
+            shown[kind] = name + end if name + end in extra else None
+        frames = [*frames, shown]
         latest = seen, guide
         added += 1
         log.info("%s: %d cells", tracks.iso(image.utc), len(state.tracks))
@@ -241,6 +264,7 @@ def run(
         "method": METHOD,
         "generated_utc": tracks.iso(now),
         "bounds": BOUNDS,
+        "wide_bounds": WIDE_BOUNDS,
         "frames": frames,
         "margins_km": MARGINS_KM,
         "scale_km": scale,

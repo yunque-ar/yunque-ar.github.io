@@ -23,6 +23,7 @@ These are estimates, not alerts. Official alerts for Argentina come from the
 | `yunque/tracks.py` | Matches cells between images: speed, bearing, trend |
 | `yunque/motion.py` | Tells where a storm is going, from its lightning of the last half hour and the wind aloft |
 | `yunque/render.py` | Draws each image as two WebP aligned with the map: the storms and all the clouds |
+| `yunque/wide.py` | The same two pictures around the map area, with half the detail and no storm followed |
 | `yunque/metar.py` | Reads the reports and forecasts of the airports |
 | `yunque/alerts.py` | Reads the storm alerts of the SMN |
 | `yunque/run.py` | One complete run. It continues from the last published `data/cells.json` and catches up on missed images |
@@ -507,6 +508,22 @@ Compared with the reports of the airports in 12 images of June and July of 2026,
 The half circle under that button fades the picture of the storms down to 20%, to see the map under it, and the page
 remembers it. The points, arrows and outlines stay as they are, so a storm is never out of sight. The clouds do not fade:
 there, a faint tone means an unlikely cloud.
+
+## Around the map area
+
+Each image also has two wide pictures, from 13 north to 70 south and from 105 to 18 west: the storms and all the clouds.
+They come from the files that the map area already needs, so nothing else is downloaded from NOAA.
+
+- They have 29 pixels per degree, half of the map area: many phones cannot draw a side of more than 4096.
+- They leave out the map area, which has its own picture. The two fade into each other over some 70 km.
+- Only pictures: no storm is followed there, and the error of the arrows was not measured for the tropics.
+- South of 56 south the cold is drawn in grey, never as a storm. With no lightning data, 9 and 12 areas there would have
+  passed for cells in two images, of 15 July and 10 August 2026.
+- They fade out before the place where the satellite sees the ground so aslant that the pixels are streaks.
+- If they fail, the rest of the run goes on without them.
+
+On the night of 30 December 2026 one weighed 330 KB and its clouds 670 KB, beside 230 and 370 of the map area. A run of 12
+images took 15 seconds for each one, with its downloads, and 2 GB of memory.
 
 ## Airports
 
