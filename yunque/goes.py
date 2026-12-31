@@ -9,6 +9,8 @@ import urllib.request
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
+from functools import lru_cache
+from typing import NamedTuple
 
 import h5py
 import numpy as np
@@ -20,6 +22,18 @@ FILE_PREFIX = "OR_ABI-L2-CMIPF-M6C13_G19_s"
 
 # Area shown on the map, in degrees: Argentina, its borders and the south of Brazil.
 WEST, EAST, SOUTH, NORTH = -76.0, -47.0, -56.0, -20.0
+
+
+class Area(NamedTuple):
+    """A piece of the map, in degrees."""
+
+    west: float
+    south: float
+    east: float
+    north: float
+
+
+MAP = Area(west=WEST, south=SOUTH, east=EAST, north=NORTH)
 
 # GOES imager projection, NOAA Product Definition and Users' Guide Vol. 5, section 4.2.8.
 R_EQ, R_POL = 6378137.0, 6356752.31414
@@ -40,7 +54,7 @@ class SatelliteError(Exception):
 
 @dataclass(frozen=True)
 class Image:
-    """One image cropped to the map area. Missing pixels are NaN."""
+    """One image cropped to an area. Missing pixels are NaN."""
 
     utc: datetime
     top_c: np.ndarray
@@ -145,8 +159,14 @@ def product_keys(
     return [k for k in keys if start <= scan_start(k) < end]
 
 
+@lru_cache(maxsize=2)  # the image and its clouds, some 50 MB, that the wide picture reads again
+def file(key: str, fetch: Callable[[str], bytes] = fetch) -> bytes:
+    """A whole file of the satellite, which never changes once it is there."""
+    return fetch(f"{BUCKET}/{key}")
+
+
 def download(key: str) -> Image:
-    return read_crop(io.BytesIO(fetch(f"{BUCKET}/{key}")), scan_start(key))
+    return read_crop(io.BytesIO(file(key)), scan_start(key))
 
 
 def axis(dataset: h5py.Dataset) -> np.ndarray:
@@ -154,26 +174,29 @@ def axis(dataset: h5py.Dataset) -> np.ndarray:
     return dataset[:] * dataset.attrs["scale_factor"][0] + dataset.attrs["add_offset"][0]
 
 
-def _crop_slices(y: np.ndarray, x: np.ndarray) -> tuple[slice, slice]:
-    """Smallest block of pixels that holds the whole map area."""
-    lats, lons = np.linspace(SOUTH, NORTH, 200), np.linspace(WEST, EAST, 200)
-    edge_lat = np.concatenate([lats, lats, np.full(200, SOUTH), np.full(200, NORTH)])
-    edge_lon = np.concatenate([np.full(200, WEST), np.full(200, EAST), lons, lons])
+def _crop_slices(y: np.ndarray, x: np.ndarray, area: Area = MAP) -> tuple[slice, slice]:
+    """Smallest block of pixels that holds the whole area."""
+    west, south, east, north = area
+    lats, lons = np.linspace(south, north, 200), np.linspace(west, east, 200)
+    edge_lat = np.concatenate([lats, lats, np.full(200, south), np.full(200, north)])
+    edge_lon = np.concatenate([np.full(200, west), np.full(200, east), lons, lons])
     edge_y, edge_x = latlon_to_scan(edge_lat, edge_lon)
     rows = np.flatnonzero((y >= edge_y.min()) & (y <= edge_y.max()))
     cols = np.flatnonzero((x >= edge_x.min()) & (x <= edge_x.max()))
     return slice(rows[0] - 1, rows[-1] + 2), slice(cols[0] - 1, cols[-1] + 2)
 
 
-def read_area(source, name: str, utc: datetime) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """A variable of a full-disk file over the map area, and the scan angles of its rows and columns."""
+def read_area(
+    source, name: str, utc: datetime, area: Area = MAP
+) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
+    """A variable of a full-disk file over an area, and the scan angles of its rows and columns."""
     try:
         with h5py.File(source, "r") as f:
             lon_0 = float(f["goes_imager_projection"].attrs["longitude_of_projection_origin"][0])
             if lon_0 != LON_0:
                 raise SatelliteError(f"the satellite is at longitude {lon_0}, expected {LON_0}")
             y, x = axis(f["y"]), axis(f["x"])
-            rows, cols = _crop_slices(y, x)
+            rows, cols = _crop_slices(y, x, area)
             field = f[name]
             raw = field[rows, cols]
             values = raw * float(field.attrs["scale_factor"][0]) + float(field.attrs["add_offset"][0])
@@ -186,7 +209,7 @@ def read_area(source, name: str, utc: datetime) -> tuple[np.ndarray, np.ndarray,
     return values, y[rows], x[cols]
 
 
-def read_crop(source, utc: datetime) -> Image:
-    """Reads the map area of a full-disk file, in degrees Celsius."""
-    kelvin, y, x = read_area(source, "CMI", utc)
+def read_crop(source, utc: datetime, area: Area = MAP) -> Image:
+    """Reads an area of a full-disk file, in degrees Celsius."""
+    kelvin, y, x = read_area(source, "CMI", utc, area)
     return Image(utc=utc, top_c=(kelvin - KELVIN).astype("f4"), y=y, x=x)

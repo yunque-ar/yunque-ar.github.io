@@ -9,7 +9,7 @@ import numpy as np
 import pytest
 
 from tests.helpers import image
-from yunque import goes, render, run
+from yunque import goes, render, run, wide
 
 NOON = datetime(2026, 12, 22, 22, 0, tzinfo=UTC)
 
@@ -20,6 +20,7 @@ def small_pictures():
     with pytest.MonkeyPatch.context() as patch:
         patch.setattr(render, "WIDTH", render.WIDTH // 10)
         patch.setattr(render, "HEIGHT", render.HEIGHT // 10)
+        patch.setattr(wide, "SHEET", render.sheet(wide.AREA, wide.SHEET.width // 10))
         render._grid_scan.cache_clear()
         yield
     render._grid_scan.cache_clear()
@@ -88,9 +89,11 @@ def execute(
     covers=clear,
     winds=windless,
     latest=quiet,
+    around=None,
 ):
     sources = bucket.keys, bucket.download, flashes, lambda _: [], heights, tropopause, covers, winds, latest
-    return run.run(out, now, *sources)
+    # The hand-made image stands for the wide one too.
+    return run.run(out, now, *sources, around or Bucket().download, covers)
 
 
 def read(out):
@@ -126,8 +129,8 @@ def test_a_late_run_catches_up_keeps_the_id_and_drops_old_frames(tmp_path):
     data = read(tmp_path)
     assert data["cells"][0]["id"] == first_id
     files = sorted(p.name for p in (tmp_path / "data" / "frames").iterdir())
-    assert files == sorted(f[name].split("/")[1] for f in data["frames"] for name in ("url", "clouds"))
-    assert len(files) == 2 * run.FRAMES
+    assert files == sorted(f[name].split("/")[1] for f in data["frames"] for name in run.PICTURES)
+    assert len(files) == len(run.PICTURES) * run.FRAMES
 
 
 def test_one_broken_image_does_not_stop_the_run(tmp_path):
@@ -208,7 +211,7 @@ def test_restore_without_a_published_site_starts_from_zero(tmp_path):
     assert not (tmp_path / "b" / "data" / "cells.json").exists()
 
 
-@pytest.mark.parametrize("name", ["url", "clouds"])
+@pytest.mark.parametrize("name", run.PICTURES)
 def test_restore_ignores_frame_names_that_leave_the_folder(tmp_path, name):
     published, fresh = tmp_path / "a", tmp_path / "b"
     execute(published, NOON, Bucket())
@@ -499,6 +502,55 @@ def test_the_images_published_before_there_were_clouds_are_kept(tmp_path):
     assert execute(tmp_path / "new", NOON + timedelta(minutes=10), Bucket()) == 1
     frames = read(tmp_path / "new")["frames"]
     assert len(frames) == run.FRAMES and [bool(f.get("clouds")) for f in frames] == [False] * 11 + [True]
+
+
+def no_wide(key):
+    raise goes.SatelliteError("less than half of it")
+
+
+def test_each_frame_has_its_wide_pictures_and_the_page_knows_their_place(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    data = read(tmp_path)
+    assert data["wide_bounds"] == {"west": -105.0, "south": -70.0, "east": -18.0, "north": 13.0}
+    assert all((tmp_path / "data" / f[k]).exists() for f in data["frames"] for k in ("wide", "wide_clouds"))
+
+
+def test_without_the_wide_pictures_the_map_is_the_same_as_before(tmp_path):
+    execute(tmp_path / "with", NOON, Bucket())
+    execute(tmp_path / "without", NOON, Bucket(), around=no_wide)
+    whole, without = read(tmp_path / "with"), read(tmp_path / "without")
+    assert {f[k] for f in without["frames"] for k in ("wide", "wide_clouds")} == {None}
+    for data in (whole, without):
+        for frame in data["frames"]:
+            del frame["wide"], frame["wide_clouds"]
+    assert whole == without
+    ours, theirs = snapshot(tmp_path / "without"), snapshot(tmp_path / "with")
+    del ours["data/cells.json"]
+    assert ours.items() <= theirs.items()
+
+
+def test_the_images_published_before_there_were_wide_pictures_are_kept(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    path = tmp_path / "data" / "cells.json"
+    data = json.loads(path.read_text("utf-8"))
+    del data["wide_bounds"]
+    for frame in data["frames"]:
+        del frame["wide"], frame["wide_clouds"]
+    path.write_text(json.dumps(data), "utf-8")
+    execute(tmp_path, NOON + timedelta(minutes=10), Bucket())
+    assert [bool(f.get("wide")) for f in read(tmp_path)["frames"]] == [False] * 11 + [True]
+
+
+def test_wide_pictures_of_another_area_are_not_shown_stretched_over_the_new_one(tmp_path):
+    execute(tmp_path, NOON, Bucket())
+    path = tmp_path / "data" / "cells.json"
+    data = json.loads(path.read_text("utf-8"))
+    data["wide_bounds"]["west"] = -90.0
+    path.write_text(json.dumps(data), "utf-8")
+    execute(tmp_path, NOON + timedelta(minutes=10), Bucket())
+    frames = read(tmp_path)["frames"]
+    assert len(frames) == run.FRAMES and [bool(f.get("wide")) for f in frames] == [False] * 11 + [True]
+    assert len(list((tmp_path / "data" / "frames").iterdir())) == 2 * run.FRAMES + 2
 
 
 def test_the_old_address_tells_the_new_one_and_keeps_the_data(tmp_path):

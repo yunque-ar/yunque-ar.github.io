@@ -2,6 +2,7 @@
 
 import io
 from functools import lru_cache
+from typing import NamedTuple
 
 import numpy as np
 from PIL import Image as Picture
@@ -11,6 +12,7 @@ from yunque import goes
 from yunque.height import LIMITS_C
 
 WIDTH = 1692  # 58 pixels per degree, finer than the satellite, for smooth edges when the map is enlarged
+LIMB = (0.22, 0.3)  # how high the satellite is over a place, as a sine: under it the pixels are streaks
 FADE = 40  # map pixels over which the picture fades out at the edge of the area
 COLOURS = 128  # about 400 KB a frame, like a lossy WebP, but without its pink and green halos
 
@@ -50,6 +52,24 @@ _TOP, _BOTTOM = _mercator(goes.NORTH), _mercator(goes.SOUTH)
 HEIGHT = round(WIDTH * (_TOP - _BOTTOM) / np.radians(goes.EAST - goes.WEST))
 
 
+class Sheet(NamedTuple):
+    """What a picture covers, and its size in pixels."""
+
+    area: goes.Area
+    width: int
+    height: int
+
+
+def sheet(area: goes.Area, width: int) -> Sheet:
+    """With square pixels on a Web Mercator map."""
+    up = _mercator(area.north) - _mercator(area.south)
+    return Sheet(area, width, round(width * up / np.radians(area.east - area.west)))
+
+
+def _map_sheet() -> Sheet:
+    return Sheet(goes.MAP, WIDTH, HEIGHT)
+
+
 def pixel_of(lat: float, lon: float) -> tuple[int, int]:
     """Row and column of a point of the map area."""
     row = (_TOP - _mercator(lat)) / (_TOP - _BOTTOM) * HEIGHT
@@ -64,26 +84,43 @@ def colour(top_c: np.ndarray) -> np.ndarray:
     return rgba.round().astype("u1")
 
 
-@lru_cache(maxsize=2)
-def _grid_scan(height_m: float = goes.CLOUD_M) -> tuple[np.ndarray, np.ndarray]:
-    """Scan angles of a cloud of that height over the centre of every map pixel; the same for all images."""
-    merc = _TOP - (np.arange(HEIGHT) + 0.5) / HEIGHT * (_TOP - _BOTTOM)
+def _centres(area: goes.Area, width: int, height: int) -> tuple[np.ndarray, np.ndarray]:
+    """Latitude of each row of a picture and longitude of each column."""
+    top, bottom = _mercator(area.north), _mercator(area.south)
+    merc = top - (np.arange(height) + 0.5) / height * (top - bottom)
     lat = np.degrees(2 * np.arctan(np.exp(merc)) - np.pi / 2)
-    lon = goes.WEST + (np.arange(WIDTH) + 0.5) / WIDTH * (goes.EAST - goes.WEST)
+    return lat, area.west + (np.arange(width) + 0.5) / width * (area.east - area.west)
+
+
+@lru_cache(maxsize=4)  # two heights for each of the two pictures
+def _grid_scan(height_m: float = goes.CLOUD_M, on: Sheet | None = None) -> tuple[np.ndarray, np.ndarray]:
+    """Scan angles of a cloud of that height over the centre of every map pixel; the same for all images."""
+    lat, lon = _centres(*(on or _map_sheet()))
     return goes.latlon_to_scan(*np.meshgrid(lat, lon, indexing="ij"), height_m)
 
 
-def _fade() -> np.ndarray:
-    def ramp(n):
-        i = np.arange(n)
-        return np.clip(np.minimum(i, n - 1 - i) / FADE, 0, 1)
-
-    return np.outer(ramp(HEIGHT), ramp(WIDTH))
+def _ramps(i: np.ndarray, n: int) -> np.ndarray:
+    return np.clip(np.minimum(i, n - 1 - i) / FADE, 0, 1)
 
 
-def _on_map(values: np.ndarray, image: goes.Image, height_m: float = goes.CLOUD_M) -> np.ndarray:
+def _fade(on: Sheet | None = None) -> np.ndarray:
+    """How much is drawn of each pixel. A wide picture leaves out what the one of the map area draws."""
+    if on is None:
+        return np.outer(_ramps(np.arange(HEIGHT), HEIGHT), _ramps(np.arange(WIDTH), WIDTH))
+    whole = np.outer(_ramps(np.arange(on.height), on.height), _ramps(np.arange(on.width), on.width))
+    lat, lon = _centres(*on)
+    height = np.outer(np.cos(np.radians(lat)), np.cos(np.radians(lon - goes.LON_0)))
+    whole *= np.clip((height - LIMB[0]) / (LIMB[1] - LIMB[0]), 0, 1)
+    rows = (_TOP - _mercator(lat)) / (_TOP - _BOTTOM) * HEIGHT - 0.5
+    cols = (lon - goes.WEST) / (goes.EAST - goes.WEST) * WIDTH - 0.5
+    return whole * (1 - np.outer(_ramps(rows, HEIGHT), _ramps(cols, WIDTH)))
+
+
+def _on_map(
+    values: np.ndarray, image: goes.Image, height_m: float = goes.CLOUD_M, on: Sheet | None = None
+) -> np.ndarray:
     """What every map pixel has, interpolated between satellite pixels so that it can be enlarged."""
-    y, x = _grid_scan(height_m)
+    y, x = _grid_scan(height_m, on)
     rows = (y - image.y[0]) / (image.y[1] - image.y[0])
     cols = (x - image.x[0]) / (image.x[1] - image.x[0])
     return map_coordinates(values, [rows, cols], order=1, cval=np.nan)
@@ -94,25 +131,25 @@ def _ramp(values: np.ndarray, zero: float, one: float) -> np.ndarray:
     return np.nan_to_num(np.clip((values - zero) / (one - zero), 0, 1))
 
 
-def frame(image: goes.Image) -> bytes:
-    """WebP of the whole map area."""
-    rgba = colour(_on_map(image.top_c, image))
-    rgba[..., 3] = (rgba[..., 3] * _fade()).round()
+def frame(image: goes.Image, on: Sheet | None = None) -> bytes:
+    """WebP of the whole map area, or of another one."""
+    rgba = colour(_on_map(image.top_c, image, on=on))
+    rgba[..., 3] = (rgba[..., 3] * _fade(on)).round()
     buffer = io.BytesIO()
     few = Picture.fromarray(rgba, "RGBA").quantize(COLOURS, Picture.Quantize.FASTOCTREE)
     few.convert("RGBA").save(buffer, "WEBP", lossless=True, method=4)
     return buffer.getvalue()
 
 
-def clouds(image: goes.Image, probability: np.ndarray) -> bytes:
-    """WebP of the whole map area with every cloud, low or high, in a single tone."""
+def clouds(image: goes.Image, probability: np.ndarray, on: Sheet | None = None) -> bytes:
+    """WebP of the whole map area, or of another one, with every cloud, low or high, in a single tone."""
     # Without the filter, loose pixels are scattered around every edge.
     smooth = gaussian_filter(np.nan_to_num(probability), 0.8, output="f4")
-    top = _on_map(image.top_c, image)
+    top = _on_map(image.top_c, image, on=on)
     # A high cloud also hides what is behind it as seen from the satellite: that place is not drawn as clear.
-    low = _ramp(_on_map(smooth, image, LOW_M), 0.3, 0.9)
-    high = _ramp(_on_map(smooth, image), 0.3, 0.9) * _ramp(top, -10, -30)
-    tone = np.maximum(low, high) * (LOW_TONE + (1 - LOW_TONE) * _ramp(top, 5, -55)) * _fade()
+    low = _ramp(_on_map(smooth, image, LOW_M, on), 0.3, 0.9)
+    high = _ramp(_on_map(smooth, image, on=on), 0.3, 0.9) * _ramp(top, -10, -30)
+    tone = np.maximum(low, high) * (LOW_TONE + (1 - LOW_TONE) * _ramp(top, 5, -55)) * _fade(on)
     rgba = np.empty((*tone.shape, 4), dtype="u1")
     rgba[..., :3] = CLOUD
     rgba[..., 3] = ((tone * CLOUD_TONES).round() * (255 / CLOUD_TONES)).round()
