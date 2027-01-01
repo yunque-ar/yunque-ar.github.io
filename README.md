@@ -165,9 +165,9 @@ of NOAA has them of 10 km: painted with the height, the picture was made of bloc
 
 | Colour | From | Why |
 |---|---|---|
-| Brick | −52 °C | where a cell starts; the classic limit of the cold core of a large storm system |
+| Cream | −52 °C | where a cell starts; the classic limit of the cold core of a large storm system |
 | Orange | −60 °C | near the −63 °C of studies of the storms of this region |
-| Cream | −68 °C | near the tropopause of the summer in the north and the centre; no study was found that uses it |
+| Brick | −68 °C | near the tropopause of the summer in the north and the centre; no study was found that uses it |
 
 The bar over the map and the numbers beside the storms with lightning tell the kilometres:
 

@@ -25,8 +25,8 @@ LOW_M = 1500.0  # the usual height of a low cloud over Argentina; placed as a st
 LOW_TONE = 0.66  # the height only gives them relief: fog covers the sky as much as a storm
 
 # Three flat steps for what may be a storm, from the limits of `height`: in a smooth scale
-# the eye cannot tell one height from another. site/style.css repeats the colours.
-STEPS = ((184, 80, 47), (245, 154, 53), (255, 238, 176))
+# the eye cannot tell one height from another. The higher, the darker. site/style.css repeats the colours.
+STEPS = ((255, 238, 176), (245, 154, 53), (184, 80, 47))
 EDGE_C = 0.8  # so that the steps are not jagged
 # Cloud top temperature (C), red, green, blue, opacity. What is lower is grey, lighter the higher.
 RAMP = np.array(

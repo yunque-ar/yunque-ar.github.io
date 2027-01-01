@@ -61,6 +61,11 @@ def test_the_colours_of_a_storm_are_flat_steps():
     assert np.ptp(low) < 30 > np.ptp(high) and high.sum() > low.sum()  # greys, lighter the higher
 
 
+def test_the_higher_a_storm_the_darker_its_colour():
+    steps = render.colour(np.array([-56, -64, -80]))[:, :3].astype(float) @ (0.2126, 0.7152, 0.0722)
+    assert steps[0] > steps[1] > steps[2]
+
+
 def test_the_scale_of_the_page_has_the_colours_of_the_picture():
     style = (Path(__file__).parent.parent / "site" / "style.css").read_text("utf-8")
     for name, top in zip(("low", "step-1", "step-2", "step-3"), (-41, -56, -64, -80), strict=True):
