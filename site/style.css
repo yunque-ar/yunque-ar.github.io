@@ -25,9 +25,9 @@
   --button: 36px;
   /* What a cloud is painted with, from the lowest to the highest: STEPS in yunque/render.py. */
   --low: #a9b4c0;
-  --step-1: #b8502f;
+  --step-1: #ffeeb0;
   --step-2: #f59a35;
-  --step-3: #ffeeb0;
+  --step-3: #b8502f;
   --close: #d3261c; /* the way out of what covers the map, and nothing else */
   --surface: 12px;
   --edge: max(1rem, env(safe-area-inset-left), env(safe-area-inset-right));
